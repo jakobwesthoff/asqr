@@ -5,7 +5,8 @@
 //! Compaction (spec sections 5.1 and 5.9): sessions and results older
 //! than 30 days go from loose files into the month bundles of the
 //! archive. Nothing is deleted but the loose file of an entry that is
-//! proven to be inside its bundle.
+//! proven to be inside its bundle and, in a sweep at the end ([`sweep`]),
+//! the loose kept files no session needs.
 //!
 //! The asqr that watches a queue runs it when it starts, and
 //! `asqr compact` runs it by hand, so the caller holds the queue lock. The
@@ -28,6 +29,8 @@ use super::{
 use crate::format::same_session_id;
 use crate::keep::record::kept_file_names;
 use crate::keep::sha256_hex_of_reader;
+
+mod sweep;
 
 /// How old a session or result must be before it is bundled.
 pub const COMPACT_AFTER: Duration = Duration::from_secs(30 * 24 * 60 * 60);
@@ -56,6 +59,12 @@ pub struct CompactReport {
     /// 5.7).
     pub for_recovery: Vec<String>,
     pub problems: Vec<Problem>,
+    /// Loose kept files, by name (`<sha256>.<ext>`), that the sweep
+    /// removed as every bundle whose sessions name them holds them.
+    pub removed_bundled: Vec<String>,
+    /// Loose kept files, by name, that the sweep removed as no session
+    /// named them.
+    pub removed_unshown: Vec<String>,
 }
 
 /// One loose file due to be bundled.
@@ -74,7 +83,8 @@ pub fn compact(location: &QueueLocation, lock: &QueueLock, now: SystemTime) -> C
 /// [`compact`] that tries the drafts lock `lock_attempts` times, and calls
 /// `between` for each month after its bundle is written and before the
 /// files are checked again. Tests change files there, as a `prune` or an
-/// asker might.
+/// asker might. The sweep of loose kept files runs last, with the same
+/// number of lock attempts.
 pub fn compact_with(
     location: &QueueLocation,
     _lock: &QueueLock,
@@ -115,6 +125,7 @@ pub fn compact_with(
             }),
         }
     }
+    sweep::sweep_unneeded_kept_files(location, now, lock_attempts, &mut report);
     report
 }
 
@@ -131,8 +142,17 @@ pub fn compact_quietly(location: &QueueLocation, lock: &QueueLock) {
             "bundled old entries"
         );
     }
+    if !report.removed_bundled.is_empty() {
+        tracing::info!(
+            files = report.removed_bundled.len(),
+            "removed loose copies their bundles hold"
+        );
+    }
+    for name in &report.removed_unshown {
+        tracing::info!(file = %name, "removed a kept file no session shows");
+    }
     for problem in &report.problems {
-        tracing::warn!(month = ?problem.month.map(|month| month.to_string()), text = %problem.text, "could not bundle");
+        tracing::warn!(month = ?problem.month.map(|month| month.to_string()), text = %problem.text, "compaction left something as it was");
     }
 }
 
@@ -342,14 +362,6 @@ fn bundle_month(
         );
     }
     prepared.commit().map_err(|error| error.to_string())?;
-    // Taken before the loose sessions go: the kept files they showed are
-    // removed only if nothing loose shows them afterwards.
-    let shown: BTreeSet<String> = bundled
-        .iter()
-        .filter(|(candidate, _)| candidate.name.kind == EntryKind::Session)
-        .flat_map(|(_, bytes)| kept_file_names(bytes))
-        .filter(|name| kept.intact.contains(name))
-        .collect();
     let mut done = MonthReport {
         month,
         sessions: 0,
@@ -373,7 +385,6 @@ fn bundle_month(
             EntryKind::Replaced => done.replaced += 1,
         }
     }
-    remove_bundled_kept_files(location, month, &shown, problems);
     Ok(Some(done))
 }
 
@@ -387,9 +398,6 @@ fn bundle_month(
 struct KeptFiles {
     /// The files to add to the bundle.
     entries: Vec<NewEntry>,
-    /// Names of loose files that are intact and are, or will be, in the
-    /// bundle.
-    intact: HashSet<String>,
     /// Indices into the candidates of sessions that stay loose because the
     /// bundle holds other content under the name of a file they show.
     held_back: HashSet<usize>,
@@ -491,7 +499,6 @@ fn plan_kept_files(
                 }
             }
             Loose::Intact => {
-                kept.intact.insert(name.clone());
                 if probed == Probed::Absent {
                     to_add.push((name, path));
                 }
@@ -545,58 +552,6 @@ pub(super) fn bundled_strays(
         }
     }
     strays.into_iter().collect()
-}
-
-/// Removes the loose kept files `shown` by sessions that are bundled now,
-/// except those a session still loose shows. Runs under the drafts lock, so
-/// no copy is placed meanwhile. A file that no session of this commit
-/// showed is never touched: it is an orphan or belongs to a session an
-/// older asqr bundled.
-fn remove_bundled_kept_files(
-    location: &QueueLocation,
-    month: Month,
-    shown: &BTreeSet<String>,
-    problems: &mut Vec<Problem>,
-) {
-    if shown.is_empty() {
-        return;
-    }
-    let still_shown = match names_shown_by_loose_sessions(location) {
-        Ok(names) => names,
-        Err(error) => {
-            problems.push(Problem {
-                month: Some(month),
-                text: format!("loose kept files stay: cannot read the archive: {error}"),
-            });
-            return;
-        }
-    };
-    for name in shown.difference(&still_shown) {
-        let path = location.kept_files().join(name);
-        if let Err(error) = std::fs::remove_file(&path) {
-            problems.push(Problem {
-                month: Some(month),
-                text: format!("cannot remove {}: {error}", path.display()),
-            });
-        }
-    }
-}
-
-/// The kept files the loose archived sessions show.
-fn names_shown_by_loose_sessions(location: &QueueLocation) -> io::Result<BTreeSet<String>> {
-    let mut names = BTreeSet::new();
-    for entry in entries_if_present(&location.archive())? {
-        if entry
-            .file_name()
-            .to_str()
-            .and_then(parse_archive_name)
-            .is_some_and(|parsed| parsed.kind == Archived::Session)
-            && let Some(bytes) = read_if_present(&entry.path())?
-        {
-            names.extend(kept_file_names(&bytes));
-        }
-    }
-    Ok(names)
 }
 
 #[cfg(test)]

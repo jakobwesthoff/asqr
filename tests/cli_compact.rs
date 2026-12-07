@@ -334,3 +334,142 @@ fn compact_all_fails_when_the_queues_cannot_be_listed() {
         stderr(&output)
     );
 }
+
+/// Writes `bytes` as the kept file they hash to, last written `hours` ago,
+/// and returns its name.
+fn kept_file(location: &QueueLocation, bytes: &[u8], extension: &str, hours: u64) -> String {
+    std::fs::create_dir_all(location.kept_files()).expect("files directory");
+    let name = format!("{}.{extension}", asqr::keep::sha256_hex(bytes));
+    let path = location.kept_files().join(&name);
+    std::fs::write(&path, bytes).expect("written");
+    std::fs::File::options()
+        .write(true)
+        .open(&path)
+        .expect("opens")
+        .set_modified(SystemTime::now() - Duration::from_secs(hours * 60 * 60))
+        .expect("mtime set");
+    name
+}
+
+#[test]
+fn compact_removes_and_names_a_kept_file_no_session_shows() {
+    let sandbox = Sandbox::new();
+    let location = directory(&sandbox);
+    let old = kept_file(&location, b"old orphan", "webp", 48);
+    let young = kept_file(&location, b"young orphan", "webp", 1);
+
+    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        format!("files/{old}: removed, no session shows it\n")
+    );
+    assert!(!location.kept_files().join(&old).exists());
+    assert!(location.kept_files().join(&young).exists());
+}
+
+#[test]
+fn compact_counts_the_loose_copies_its_bundles_hold() {
+    let sandbox = Sandbox::new();
+    let location = directory(&sandbox);
+    let name = kept_file(&location, b"shown text", "txt", 48);
+    let session = loose(&location, "old", 40);
+    let shown = serde_json::json!({
+        "asqr": 2,
+        "id": "old",
+        "questions": [{"id": "q", "context": [{"type": "image", "path": format!("files/{name}")}]}],
+    });
+    std::fs::write(&session, shown.to_string()).expect("written");
+
+    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let printed = stdout(&output);
+    assert!(printed.contains(".zip: 1 session\n"), "{printed}");
+    assert!(
+        printed.contains("files: 1 loose copy removed, its bundle holds it\n"),
+        "{printed}"
+    );
+    assert!(!location.kept_files().join(&name).exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn compact_stops_the_sweep_at_an_unreadable_session_and_fails() {
+    use std::os::unix::fs::PermissionsExt;
+
+    // Root reads a file whatever its mode.
+    if rustix::process::geteuid().is_root() {
+        eprintln!("skipped: root reads files whatever their mode");
+        return;
+    }
+    let sandbox = Sandbox::new();
+    let location = directory(&sandbox);
+    let orphan = kept_file(&location, b"old orphan", "webp", 48);
+    let young = loose(&location, "young", 2);
+    std::fs::set_permissions(&young, std::fs::Permissions::from_mode(0o000))
+        .expect("permissions change");
+
+    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+
+    std::fs::set_permissions(&young, std::fs::Permissions::from_mode(0o644))
+        .expect("permissions back");
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("skipped: loose kept files stay: cannot read"),
+        "{}",
+        stderr(&output)
+    );
+    assert!(location.kept_files().join(&orphan).exists());
+}
+
+#[test]
+fn compact_all_names_a_removed_kept_file_with_its_queue() {
+    let sandbox = Sandbox::new();
+    let work = named(&sandbox, "work");
+    let orphan = kept_file(&work, b"old orphan", "webp", 48);
+
+    let output = sandbox
+        .asqr()
+        .args(["compact", "--all"])
+        .output()
+        .expect("runs");
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains(&format!(
+            "work: files/{orphan}: removed, no session shows it"
+        )),
+        "{}",
+        stdout(&output)
+    );
+    assert!(!stdout(&output).contains("nothing to compact"));
+}
+
+#[test]
+fn compact_counts_several_loose_copies_its_bundles_hold() {
+    let sandbox = Sandbox::new();
+    let location = directory(&sandbox);
+    let first = kept_file(&location, b"first text", "txt", 48);
+    let second = kept_file(&location, b"second text", "txt", 48);
+    let session = loose(&location, "old", 40);
+    let shown = serde_json::json!({
+        "asqr": 2,
+        "id": "old",
+        "questions": [{"id": "q", "context": [
+            {"type": "image", "path": format!("files/{first}")},
+            {"type": "image", "path": format!("files/{second}")},
+        ]}],
+    });
+    std::fs::write(&session, shown.to_string()).expect("written");
+
+    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert!(
+        stdout(&output).contains("files: 2 loose copies removed, their bundles hold them\n"),
+        "{}",
+        stdout(&output)
+    );
+}

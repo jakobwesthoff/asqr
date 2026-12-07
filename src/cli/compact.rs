@@ -3,7 +3,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! `asqr compact` (spec section 5.9): bundles the sessions and results
-//! older than 30 days of a queue by hand, for a queue no TUI opens.
+//! older than 30 days of a queue by hand, for a queue no TUI opens, and
+//! removes the loose kept files no session needs.
 
 use std::path::Path;
 use std::time::SystemTime;
@@ -44,6 +45,13 @@ fn count(number: usize, noun: &str) -> Option<String> {
     }
 }
 
+/// Whether the compaction bundled or removed anything.
+fn changed(report: &CompactReport) -> bool {
+    !(report.bundled.is_empty()
+        && report.removed_bundled.is_empty()
+        && report.removed_unshown.is_empty())
+}
+
 /// Prints what was done in `report`, each line behind `prefix`, and says
 /// whether everything went through.
 fn print_report(report: &CompactReport, prefix: &str) -> bool {
@@ -57,6 +65,14 @@ fn print_report(report: &CompactReport, prefix: &str) -> bool {
         .flatten()
         .collect();
         println!("{prefix}{}.zip: {}", done.month, parts.join(", "));
+    }
+    match report.removed_bundled.len() {
+        0 => {}
+        1 => println!("{prefix}files: 1 loose copy removed, its bundle holds it"),
+        n => println!("{prefix}files: {n} loose copies removed, their bundles hold them"),
+    }
+    for name in &report.removed_unshown {
+        println!("{prefix}files/{name}: removed, no session shows it");
     }
     for id in &report.for_recovery {
         eprintln!("{prefix}left the result of {id} in the outbox: a session of that id waits");
@@ -85,7 +101,7 @@ pub(super) fn run(location: &QueueLocation, root: Option<&Path>, all: bool) -> E
             }
             Outcome::Done(report) => {
                 let complete = print_report(&report, "");
-                if report.bundled.is_empty() && complete {
+                if !changed(&report) && complete {
                     println!("nothing to compact");
                 }
                 if complete {
@@ -112,7 +128,7 @@ pub(super) fn run(location: &QueueLocation, root: Option<&Path>, all: bool) -> E
             return Exit::Failure;
         }
     };
-    let mut bundled = false;
+    let mut changed_any = false;
     let mut complete = true;
     for summary in queues {
         let prefix = format!("{}: ", summary.name());
@@ -120,7 +136,7 @@ pub(super) fn run(location: &QueueLocation, root: Option<&Path>, all: bool) -> E
             Outcome::Missing => {}
             Outcome::Watched => eprintln!("{prefix}skipped: another asqr watches it"),
             Outcome::Done(report) => {
-                bundled |= !report.bundled.is_empty();
+                changed_any |= changed(&report);
                 complete &= print_report(&report, &prefix);
             }
             Outcome::Failed(error) => {
@@ -129,12 +145,39 @@ pub(super) fn run(location: &QueueLocation, root: Option<&Path>, all: bool) -> E
             }
         }
     }
-    if !bundled && complete {
+    if !changed_any && complete {
         println!("nothing to compact");
     }
     if complete {
         Exit::Success
     } else {
         Exit::Failure
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_report_that_only_removed_loose_copies_counts_as_changed() {
+        let removed = |bundled: &[&str], unshown: &[&str]| CompactReport {
+            removed_bundled: bundled.iter().map(|name| (*name).to_owned()).collect(),
+            removed_unshown: unshown.iter().map(|name| (*name).to_owned()).collect(),
+            ..CompactReport::default()
+        };
+
+        assert!(!changed(&CompactReport::default()));
+        assert!(changed(&removed(&["a.webp"], &[])));
+        assert!(changed(&removed(&[], &["a.webp"])));
+        assert!(changed(&CompactReport {
+            bundled: vec![crate::queue::MonthReport {
+                month: crate::queue::Month::new(2026, 9).expect("a month"),
+                sessions: 1,
+                results: 0,
+                replaced: 0,
+            }],
+            ..CompactReport::default()
+        }));
     }
 }

@@ -76,4 +76,3 @@ asqr replay <ref>                   open one finished session
 ## Relations
 
 - Depends on: [Delete empty named queues when their asqr quits and through backspace in the switcher](01M98KT8T9K28CXTC4011R9WPC-delete-empty-named-queues-when-their-asqr-quits-and-through-backspace.md)
-- Depends on: [Sweep kept files that no session shows during the compaction](01M98KTV08C0T5CV4Z6DDWE7J5-sweep-kept-files-that-no-session-shows-during-the-compaction.md)

@@ -22,6 +22,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The key bar names `backspace` on every queue row, `delete` or `remove`,
   dim where the switcher refuses it, and a bar too narrow for every hint
   leaves `esc/q  close` (`q  quit` in the picker) out before it.
+- The compaction, which runs when asqr starts watching or switches to a
+  queue and on `asqr compact`, removes the kept files in
+  `archive/files/` that no finished session shows any more, once they
+  were last written more than 24 hours ago. asqr leaves such files
+  behind when it exits while it keeps a session's files; before, they
+  stayed until `asqr prune --older-than` aged them out. `asqr compact`
+  prints each as `files/<name>: removed, no session shows it`, and the
+  loose copies whose bundles hold them as one line, `files: <n> loose
+  copies removed, their bundles hold them`. A finished session or a
+  bundle that cannot be read leaves every loose kept file in place, and
+  `asqr compact` names it and exits with 1.
+
+### Fixed
+
+- The compaction could delete the loose copy of a kept file that a
+  session in another month's bundle still needed because that bundle
+  lacked the file; `asqr replay` of that session then reported the copy
+  missing. A loose copy now stays while any session needs it.
 
 ## [0.19.0] - 2026-11-20
 

@@ -134,7 +134,8 @@ rotation compresses the old logs.
 Finished sessions and results older than 30 days are compressed into one
 zip per queue and month, such as `archive/2026-10.zip`, by the asqr that
 starts watching the queue, and compaction removes the loose copies the zip
-holds. `asqr compact` does it by hand. Only `asqr prune` deletes sessions
+holds and the kept copies of files no finished session shows any more.
+`asqr compact` does it by hand. Only `asqr prune` deletes sessions
 and results: `asqr prune --older-than 90d` lists what lies in months older
 than that, and the named queues that hold nothing, and removes them only
 with `--yes`.

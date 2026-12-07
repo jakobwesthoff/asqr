@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::fs;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use serde_json::{Value, json};
 
@@ -12,7 +13,7 @@ use super::*;
 use crate::keep::sha256_hex;
 use crate::keep::snapshot::{Hold, Limits, MemoryBudget, snapshot};
 use crate::keep::test_support::gradient_png;
-use crate::queue::lock_drafts;
+use crate::queue::{compact, lock_drafts, lock_queue};
 
 // =========================================================
 // Fixtures
@@ -204,6 +205,49 @@ fn a_reask_with_identical_bytes_gets_its_own_entry() {
     assert!(recorded(&first.session.path).get("archived").is_some());
     assert!(recorded(&second.path).get("archived").is_some());
     assert_eq!(first.files().len(), 1, "one copy serves both entries");
+}
+
+/// The moment `text` names.
+fn at(text: &str) -> SystemTime {
+    SystemTime::from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+}
+
+#[test]
+fn a_compaction_between_staging_and_placing_leaves_the_recording_whole() {
+    let archived = archived_showing("hero.png", &gradient_png());
+    let png = fs::read(&archived.file).expect("reads");
+    // An identical copy is already in place from long ago, as an earlier
+    // job left it; placing leaves it with its old modification time.
+    let name = format!("{}.png", sha256_hex(&png));
+    let files = archived.location.archive().join("files");
+    fs::create_dir_all(&files).expect("files directory");
+    let orphan = files.join(&name);
+    fs::write(&orphan, &png).expect("writes");
+    fs::File::options()
+        .write(true)
+        .open(&orphan)
+        .expect("opens")
+        .set_modified(at("2024-06-01T00:00:00Z"))
+        .expect("mtime set");
+
+    let kept = keep(archived.job(KeepFiles::Exact), &|| {
+        let lock = lock_queue(&archived.location, None).expect("locked");
+        let report = compact(&archived.location, &lock, at("2024-06-12T00:00:00Z"));
+        assert!(report.bundled.is_empty());
+        assert!(archived.session.path.exists(), "not due");
+        assert!(!orphan.exists(), "the sweep ran in between");
+    })
+    .expect("keeps");
+
+    assert_eq!(kept, Kept::Recorded);
+    assert_eq!(archived.files(), std::slice::from_ref(&name));
+    let json = archived.archived_json();
+    assert_eq!(
+        json["questions"][0]["context"][0]["path"],
+        format!("files/{name}")
+    );
+    let copy = fs::read(files.join(&name)).expect("copy");
+    assert_eq!(format!("{}.png", sha256_hex(&copy)), name);
 }
 
 // =========================================================

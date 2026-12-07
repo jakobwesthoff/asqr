@@ -1149,7 +1149,8 @@ has two states, plain and recorded, and a crash or a failing copy at any
 point leaves the plain session. What is lost then are the copies and the
 fingerprints of that session. A failing step removes the copies it
 placed; a process that exits between placing them and the rename leaves
-them as orphans, which `prune` ages out. Quitting, or a SIGTERM, gives the
+them as orphans, which the compaction removes once they are more than
+24 hours old (section 5.9). Quitting, or a SIGTERM, gives the
 terminal back first. Where jobs are still running it prints `keeping the
 files of <n> finished sessions, ctrl-c lets go of them...` on stderr (`1
 finished session, ctrl-c lets go of it` for one; a stderr that cannot be
@@ -1215,15 +1216,18 @@ know, and its error result says that a newer asqr may support it.
 
 ### 5.9 Cleaning up
 
-Nothing is deleted automatically, apart from drafts in step 3 of section
-5.7 and a named queue other than the default queue that holds nothing,
-which the asqr watching it deletes as it quits (section 7.1). Drafts of
+No session or result is deleted automatically. Drafts go in step 3 of
+section 5.7, and a named queue other than the default queue that holds
+nothing goes when the asqr watching it quits (section 7.1). The
+compaction below removes loose files whose content a bundle holds, temp
+files a writer left behind and kept files no session needs. Drafts of
 sessions that left the inbox stay (section 5.4).
 
 **Compaction.** Finished sessions and results older than 30 days are
 compressed into the month bundles of section 5.1. Nothing is deleted
-for it but the loose file of an entry that is inside its bundle. What is
-due:
+for it but the loose file of an entry that is inside its bundle and, in
+a sweep at the end, the loose kept files no session needs (below). What
+is due:
 
 - Loose archive entries (`archive/<id>.<ulid>.json`, `.result.json` and
   `invalid.<ulid>.json`) whose ULID is more than 30 days old. They go
@@ -1264,11 +1268,27 @@ that show it loose, named in the output; the other sessions of the month
 go on. A file that is missing or damaged on disk does not stop its
 sessions from being bundled; the output names it. Files that sessions
 already in the bundle show and the bundle lacks, such as those of
-sessions an asqr that kept no files bundled, are added to it. After the
-rename and the removal of the loose sessions, the compaction removes a
-loose kept file only if a session it just bundled showed it, it is in the
-bundle, and no session still loose shows it. Any other loose kept file
-stays.
+sessions an asqr that kept no files bundled, are added to it.
+
+After the months are bundled, a sweep removes the loose kept files no
+session needs: each `archive/files/<sha256>.<ext>` that was last
+modified more than 24 hours ago, that no loose archived session names,
+and that no session in a month bundle names unless that bundle holds a
+copy that hashes to the name. A session names a file through its
+recorded `path`, or anywhere in its bytes as `files/<sha256>.<ext>`.
+Only regular files with a kept file's name count: temp files, other
+names, directories and links stay, and so do the `files/` entries of the
+bundles. The bundles are read before the drafts lock is taken, and the
+lock is taken only when a file is about to go. Under it the loose
+sessions are read again and the files removed. The worker places copies
+and writes the recording that shows them under the same lock (section
+5.7), so the sweep never sees a copy whose recording is still to come.
+The 24 hours are a margin for a file written outside the lock protocol;
+a copy tool that keeps the old modification time is not covered by it. A
+loose session, a bundle or a session in a bundle that cannot be read, or
+that is a link to nothing, may name any file, so nothing is removed
+then, nor while the drafts lock stays taken. A bundle that is gone since
+it was listed needs nothing.
 
 The asqr that starts watching a queue runs the compaction for it, at the
 start and after a switch to the queue, with the queue lock it holds.
@@ -1284,8 +1304,17 @@ created and counts as nothing to compact. Each bundle that took in
 entries prints as `<month>.zip: <n> sessions, <n> results, <n> replaced
 results`, with only the nonzero parts and the singular for 1, as in
 `2024-05.zip: 2 sessions, 1 result, 1 replaced result`; under `--all`
-each line starts with `<queue>: `. Without any, `nothing to compact` is printed. A skipped month
-makes the exit code 1.
+each line starts with `<queue>: `. The sweep then prints `files: <n>
+loose copies removed, their bundles hold them` (`files: 1 loose copy
+removed, its bundle holds it`) for the copies a bundle holds, if any,
+and `files/<sha256>.<ext>: removed, no session shows it` for each copy
+no session names, with the same prefix. Without a bundle or a removed
+file, `nothing to compact` is printed. What was left as it was goes to
+stderr as `skipped <month>: <reason>` for a month and `skipped:
+<reason>` otherwise, such as `skipped: loose kept files stay: cannot
+read <path>: <error>`. A skipped month, a stopped sweep or a kept file
+that could not be removed makes the exit code 1. The asqr that watches
+a queue writes what it bundled, removed or left into its log instead.
 
 - `asqr prune --older-than <age>` and `asqr prune --session <ref>` (below)
   are the only ways asqr deletes sessions and results. An age is a whole number with one unit, `d` (days), `w`

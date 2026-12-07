@@ -422,6 +422,13 @@ impl BundleReader {
     pub fn read(&mut self, name: &str) -> Result<Vec<u8>, BundleError> {
         read_entry_of(&mut self.archive, &self.path, name)
     }
+
+    /// The entries of the opened bundle, in the order the zip lists them.
+    /// They come from the same open file as [`BundleReader::read`], so a
+    /// bundle renamed over meanwhile cannot mix two versions.
+    pub fn entries(&mut self) -> Result<Vec<BundleEntry>, BundleError> {
+        entries_of(&mut self.archive, &self.path)
+    }
 }
 
 fn read_entry_of(
