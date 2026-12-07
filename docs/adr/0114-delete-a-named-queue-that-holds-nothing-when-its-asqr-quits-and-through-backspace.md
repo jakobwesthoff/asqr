@@ -65,7 +65,7 @@ of the lists
   meanwhile stays, with a warning.
 - The key bar of the switcher and the start picker names
   `backspace` on every queue row: `delete` where the queue held nothing,
-  `remove` on a queue with data, the default queue and a queue given by
+  `hide` on a queue with data, the default queue and a queue given by
   `--dir`; dim on a row where the switcher refuses it, where pressing it
   still says why. A bar too narrow for every hint leaves out `esc/q
   close`, or the picker's `q  quit`, before `backspace`.
@@ -77,7 +77,7 @@ of the lists
 - A queue with history stays on disk where it is. asqr deletes no
   finished session, result, draft or bundle on its own; `asqr prune`
   stays the way to delete those.
-- `asqr queues remove` and `asqr prune` do not change.
+- No command changes with this decision.
 
 Rejected: deleting an empty queue when the switcher leaves it; moving a
 queue with history into a central archive, or exporting it.

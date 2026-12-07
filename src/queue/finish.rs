@@ -244,7 +244,7 @@ pub fn recover_with(location: &QueueLocation, mut gate: Gate<'_>) -> io::Result<
 /// a result in the outbox in `state`, which is not
 /// [`OutboxState::NoResult`]: it is archived, and its draft is deleted only
 /// where the result answers it. The caller holds the drafts lock. The
-/// removal of a queue with `--force` takes the same path (spec section
+/// hiding of a queue with `--force` takes the same path (spec section
 /// 5.11).
 pub(super) fn recover_one(
     location: &QueueLocation,

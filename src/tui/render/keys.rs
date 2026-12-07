@@ -307,9 +307,9 @@ pub(super) fn switcher_hints(switcher: &Switcher) -> Vec<Hint> {
 }
 
 /// The keys of the queue list of `switcher`: `enter` does `what` and
-/// `leave` leaves it. While it asks about a deletion or a removal, any key
+/// `leave` leaves it. While it asks about a deletion or a hiding, any key
 /// answers. `backspace` shows on every queue row, `delete` where the queue
-/// held nothing and `remove` otherwise, dim where the switcher refuses it;
+/// held nothing and `hide` otherwise, dim where the switcher refuses it;
 /// a bar too narrow for every hint leaves the way out first.
 fn queue_hints(switcher: &Switcher, what: &'static str, leave: Hint) -> Vec<Hint> {
     if switcher.typing() {
@@ -322,7 +322,7 @@ fn queue_hints(switcher: &Switcher, what: &'static str, leave: Hint) -> Vec<Hint
         return vec![
             hint(
                 "enter/y",
-                if row.deletes() { "delete" } else { "remove" },
+                if row.deletes() { "delete" } else { "hide" },
                 Rank::Cursor,
             ),
             hint("any other key", "keep", Rank::Leave),
@@ -333,11 +333,7 @@ fn queue_hints(switcher: &Switcher, what: &'static str, leave: Hint) -> Vec<Hint
         hint("enter", what, Rank::Cursor),
     ];
     if let Some(backspace) = switcher.backspace_under_cursor() {
-        let what = if backspace.deletes {
-            "delete"
-        } else {
-            "remove"
-        };
+        let what = if backspace.deletes { "delete" } else { "hide" };
         let hint = hint("backspace", what, Rank::Note);
         hints.push(if backspace.refused {
             hint.dimmed()
@@ -1685,14 +1681,14 @@ mod tests {
 
     #[test]
     fn a_dim_hint_shows_its_key_dim() {
-        let line = key_line(&[hint("backspace", "remove", Rank::Cursor).dimmed()], 40);
+        let line = key_line(&[hint("backspace", "hide", Rank::Cursor).dimmed()], 40);
         let area = Rect::new(0, 0, 40, 1);
         let mut buf = Buffer::empty(area);
         line.render(area, &mut buf);
 
         let dim = (Color::Reset, Modifier::DIM);
         assert_eq!(look_at(&buf, "backspace"), dim);
-        assert_eq!(look_at(&buf, "remove"), dim);
+        assert_eq!(look_at(&buf, "hide"), dim);
     }
 
     #[test]

@@ -135,7 +135,7 @@ fn apply(app: &mut App, effect: AppEffect, scene: &Scene, number: usize, key: &K
         AppEffect::Open(_) => Err(refused("opens an entry")),
         AppEffect::Edit(_) => Err(refused("opens an editor")),
         AppEffect::Switch(_) => Err(refused("switches the queue")),
-        AppEffect::RemoveQueue(_) => Err(refused("removes a queue")),
+        AppEffect::HideQueue(_) => Err(refused("hides a queue")),
         AppEffect::DeleteQueue(_) => Err(refused("deletes a queue")),
         // The value changed in memory already; a picture never writes the person's settings file.
         AppEffect::SaveSetting(_) => Ok(()),
@@ -658,7 +658,7 @@ mod tests {
     }
 
     #[test]
-    fn removing_a_queue_is_refused() {
+    fn hiding_a_queue_is_refused() {
         let error = error(&scene_with(
             "\"w\", \"j\", \"backspace\", \"y\"",
             &format!(
@@ -669,7 +669,7 @@ mod tests {
         ));
 
         assert!(
-            error.contains("key 4 (\"y\") removes a queue, which scenes do not play"),
+            error.contains("key 4 (\"y\") hides a queue, which scenes do not play"),
             "{error}"
         );
     }

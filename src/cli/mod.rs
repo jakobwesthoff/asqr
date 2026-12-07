@@ -245,9 +245,9 @@ enum Command {
         #[arg(long)]
         json: bool,
 
-        /// List the queues taken out of the lists instead.
+        /// List the hidden queues instead.
         #[arg(long)]
-        removed: bool,
+        hidden: bool,
 
         #[command(subcommand)]
         action: Option<QueuesAction>,
@@ -318,13 +318,13 @@ enum Command {
 /// What `asqr queues` does besides listing.
 #[derive(Debug, Subcommand)]
 enum QueuesAction {
-    /// Take a queue out of the lists for new work; its finished sessions
-    /// stay for `asqr history` and `asqr replay`.
-    Remove {
+    /// Hide a queue: take it out of the lists for new work; its finished
+    /// sessions stay for `asqr history` and `asqr replay`.
+    Hide {
         /// The queue's name.
         name: String,
 
-        /// Also remove a queue in which sessions wait, rejecting them.
+        /// Also hide a queue in which sessions wait, rejecting them.
         #[arg(long)]
         force: bool,
     },
@@ -669,19 +669,19 @@ fn dispatch_with(
         ),
         Command::Queues {
             json,
-            removed,
+            hidden,
             action: None,
-        } => queues::run(root.as_deref(), tmux, json, removed),
-        // `--json` and `--removed` are flags of `queues` that clap takes
+        } => queues::run(root.as_deref(), tmux, json, hidden),
+        // `--json` and `--hidden` are flags of `queues` that clap takes
         // before a subcommand; they shape a listing only.
-        Command::Queues { json: true, .. } | Command::Queues { removed: true, .. } => {
-            eprintln!("error: --json and --removed only apply to listing the queues");
+        Command::Queues { json: true, .. } | Command::Queues { hidden: true, .. } => {
+            eprintln!("error: --json and --hidden only apply to listing the queues");
             Exit::Usage
         }
         Command::Queues {
-            action: Some(QueuesAction::Remove { name, force }),
+            action: Some(QueuesAction::Hide { name, force }),
             ..
-        } => queues::run_remove(root.as_deref(), tmux, &name, force),
+        } => queues::run_hide(root.as_deref(), tmux, &name, force),
         Command::Compact { all } => compact::run(&location, root.as_deref(), all),
         Command::Prune { results: true, .. } => {
             eprintln!(
@@ -2010,6 +2010,73 @@ mod tests {
             exit,
             Exit::Failure,
             "no session ends so in the one directory named"
+        );
+    }
+    /// Every file under `dir`, but build output and version control.
+    fn collect_files(dir: &Path, files: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries {
+            let path = entry.expect("readable entry").path();
+            let name = path.file_name().and_then(|name| name.to_str());
+            if matches!(name, Some("target" | ".git")) {
+                continue;
+            }
+            if path.is_dir() {
+                collect_files(&path, files);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+
+    /// Every text a person or an agent reads in the repository names the
+    /// commands as they are (ADR 116): an old form is an unknown command, so
+    /// a hint that names one leads into a usage error. The ADRs and the
+    /// changelog record earlier versions and are not read.
+    #[test]
+    fn no_text_names_a_command_asqr_no_longer_knows() {
+        // Each old form is built from two halves, so that this file does not
+        // contain it.
+        let old_forms = [("asqr queues ", "remove"), ("queues --", "removed")]
+            .map(|(head, tail)| format!("{head}{tail}"));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+
+        let mut files = vec![root.join("README.md"), root.join("docs/spec.md")];
+        for dir in ["src", "tests", "tools", "skills/asqr"] {
+            collect_files(&root.join(dir), &mut files);
+        }
+        let mut hits = Vec::new();
+        for file in files {
+            // A file that is no UTF-8 text, such as a font, names no command.
+            let Ok(text) = std::fs::read_to_string(&file) else {
+                continue;
+            };
+            // Markdown and comments wrap a command across lines, so each file
+            // is read as one line without the comment markers.
+            let text = text
+                .lines()
+                .map(|line| {
+                    let line = line.trim();
+                    ["///", "//!", "//"]
+                        .iter()
+                        .find_map(|marker| line.strip_prefix(marker))
+                        .unwrap_or(line)
+                        .trim()
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            for old in &old_forms {
+                if text.contains(old.as_str()) {
+                    hits.push(format!("{}: {old}", file.display()));
+                }
+            }
+        }
+
+        assert!(
+            hits.is_empty(),
+            "texts that name an unknown command: {hits:#?}"
         );
     }
 }

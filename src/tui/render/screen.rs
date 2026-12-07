@@ -713,7 +713,7 @@ fn status_line(app: &App, state: Option<&SessionState>, width: u16) -> Line<'sta
             format!("{} is invalid and was answered with an error", invalid.id),
         )
     });
-    // The switcher's question about a removal comes before any notice, as
+    // The switcher's question about a hiding comes before any notice, as
     // the key bar answers it; the dialog of an invalid session stands over
     // the switcher and has the next key, so the question waits behind it.
     let question = app
@@ -2660,7 +2660,7 @@ mod tests {
         insta::assert_snapshot!("switcher_over_a_session", backend);
         assert_eq!(
             row(buf, 23).trim_end(),
-            " ↑/↓  move   enter  switch   backspace  remove   esc/q  close"
+            " ↑/↓  move   enter  switch   backspace  hide   esc/q  close"
         );
         assert_eq!(
             look_at(buf, "backspace"),
@@ -2683,8 +2683,7 @@ mod tests {
 
         insta::assert_snapshot!("switcher_over_the_empty_queue", backend);
         assert!(
-            row(buf, 23)
-                .starts_with(" ↑/↓  move   enter  switch   backspace  remove   esc/q  close")
+            row(buf, 23).starts_with(" ↑/↓  move   enter  switch   backspace  hide   esc/q  close")
         );
         assert!(row(buf, 23).ends_with("asqr 0.0.0"), "{backend}");
     }
@@ -2723,31 +2722,33 @@ mod tests {
     }
 
     #[test]
-    fn the_key_bar_names_backspace_on_a_queue_it_removes() {
+    fn the_key_bar_names_backspace_on_a_queue_it_hides() {
         let mut app = app(&[("release", RELEASE)]);
         app.open_queues(queues(in_tmux_asqr()));
         keys(&mut app, "k");
 
         let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
 
-        insta::assert_snapshot!("switcher_on_a_queue_it_removes", backend);
+        insta::assert_snapshot!("switcher_on_a_queue_it_hides", backend);
         assert_eq!(
             row(backend.buffer(), 23).trim_end(),
-            " ↑/↓  move   enter  switch   backspace  remove   esc/q  close"
+            " ↑/↓  move   enter  switch   backspace  hide   esc/q  close"
         );
     }
 
     #[test]
     fn a_narrow_switcher_bar_leaves_out_close_before_backspace() {
         let mut app = app(&[("release", RELEASE)]);
-        app.open_queues(queues(in_tmux_asqr()));
+        let mut choice = queues(in_tmux_asqr());
+        choice.rows[0].empty = true;
+        app.open_queues(choice);
         keys(&mut app, "k");
 
         let backend = screen_of_queue(&app, "asqr-todos", 60, 24);
 
         assert_eq!(
             row(backend.buffer(), 23).trim_end(),
-            " ↑/↓  move   enter  switch   backspace  remove"
+            " ↑/↓  move   enter  switch   backspace  delete"
         );
     }
 
@@ -2792,7 +2793,7 @@ mod tests {
     }
 
     #[test]
-    fn the_removal_question_shows_in_the_status_line_and_its_keys_below() {
+    fn the_hiding_question_shows_in_the_status_line_and_its_keys_below() {
         let mut app = app(&[("release", RELEASE)]);
         app.open_queues(queues(in_tmux_asqr()));
         keys(&mut app, "k");
@@ -2801,20 +2802,20 @@ mod tests {
         let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
         let buf = backend.buffer();
 
-        insta::assert_snapshot!("switcher_asks_before_it_removes", backend);
+        insta::assert_snapshot!("switcher_asks_before_it_hides", backend);
         assert_eq!(
             row(buf, 22).trim_end(),
-            "! remove queue asqr-todo from the lists? Its history stays."
+            "! hide queue asqr-todo? Its history stays."
         );
         assert_eq!(buf[(0, 22)].fg, Color::Yellow, "a warning");
         assert_eq!(
             row(buf, 23).trim_end(),
-            " enter/y  remove   any other key  keep"
+            " enter/y  hide   any other key  keep"
         );
     }
 
     #[test]
-    fn the_removal_question_wins_over_a_notice() {
+    fn the_hiding_question_wins_over_a_notice() {
         let mut app = app(&[("release", RELEASE)]);
         app.open_queues(queues(in_tmux_asqr()));
         keys(&mut app, "k");
@@ -2825,7 +2826,7 @@ mod tests {
 
         assert_eq!(
             row(backend.buffer(), 22).trim_end(),
-            "! remove queue asqr-todo from the lists? Its history stays."
+            "! hide queue asqr-todo? Its history stays."
         );
     }
 
@@ -2843,12 +2844,12 @@ mod tests {
         insta::assert_snapshot!("switcher_refuses_a_queue_where_sessions_wait", backend);
         assert_eq!(
             row(backend.buffer(), 22).trim_end(),
-            "! 3 sessions wait in asqr-todo; asqr queues remove --force asqr-todo removes it"
+            "! 3 sessions wait in asqr-todo; asqr queues hide --force asqr-todo hides it"
         );
     }
 
     #[test]
-    fn after_a_removal_the_switcher_shows_what_is_left() {
+    fn after_hiding_the_switcher_shows_what_is_left() {
         let mut app = app(&[("release", RELEASE)]);
         app.open_queues(queues(in_tmux_asqr()));
         keys(&mut app, "k");
@@ -2856,18 +2857,18 @@ mod tests {
         keys(&mut app, "y");
         let mut left = queues(in_tmux_asqr());
         left.rows.remove(0);
-        app.removed(
+        app.hidden(
             "asqr-todo",
-            &Ok(crate::queue::Removed::Now { rejected: vec![] }),
+            &Ok(crate::queue::Hidden::Now { rejected: vec![] }),
         );
         app.refresh_queues(left);
 
         let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
 
-        insta::assert_snapshot!("switcher_after_a_removal", backend);
+        insta::assert_snapshot!("switcher_after_hiding", backend);
         assert_eq!(
             row(backend.buffer(), 22).trim_end(),
-            "✔ removed queue asqr-todo"
+            "✔ hid queue asqr-todo"
         );
     }
 

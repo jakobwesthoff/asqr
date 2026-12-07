@@ -174,7 +174,7 @@ pub fn snapshot_seen(
 }
 
 /// [`record_fingerprints`] for the session a command archived, if it did:
-/// a withdrawal, `ask --replaces`, or the removal of a queue with `--force`.
+/// a withdrawal, `ask --replaces`, or the hiding of a queue with `--force`.
 /// Only the asqr that shows a queue keeps copies. A failure is logged and
 /// goes no further: the command is done and the plain archived session is
 /// complete.

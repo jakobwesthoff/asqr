@@ -403,7 +403,7 @@ pub(super) fn remove_empty_queue_files(location: &QueueLocation) -> io::Result<(
     ] {
         remove_if_present(std::fs::remove_dir(dir))?;
     }
-    // A queue made before the marker, or removed from the lists, has no
+    // A queue made before the marker, or hidden, has no
     // `active`.
     remove_if_present(std::fs::remove_file(location.active_marker()))?;
     std::fs::remove_file(location.drafts_lock_file())?;
@@ -690,7 +690,7 @@ mod tests {
     fn an_empty_queue_without_the_active_marker_is_still_removed() {
         let scratch = tempfile::tempdir().expect("temp dir");
         let stray = used(scratch.path(), "asqr-todo");
-        fs::remove_file(stray.active_marker()).expect("removed from the lists");
+        fs::remove_file(stray.active_marker()).expect("hidden");
 
         let removed = prune_empty_queues(scratch.path(), true, &[]).expect("prunes");
 
@@ -699,10 +699,10 @@ mod tests {
     }
 
     #[test]
-    fn a_removed_queue_with_its_archive_stays() {
+    fn a_hidden_queue_with_its_archive_stays() {
         let scratch = tempfile::tempdir().expect("temp dir");
         let old = used(scratch.path(), "old");
-        fs::remove_file(old.active_marker()).expect("removed from the lists");
+        fs::remove_file(old.active_marker()).expect("hidden");
         let archived = archive_file(&old, "a.01M6BG39EPAPHYHPJX7F8YBCMZ.json");
 
         let removed = prune_empty_queues(scratch.path(), true, &[]).expect("prunes");

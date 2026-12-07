@@ -103,7 +103,7 @@ fn delete_empty_queue_waiting(
     delete_under_locks(location, lock)
 }
 
-/// The queues that are never deleted, in the order `asqr queues remove`
+/// The queues that are never deleted, in the order `asqr queues hide`
 /// checks them. The name is looked at as given, since opening a path
 /// follows a link.
 fn refuse(location: &QueueLocation) -> Result<(), DeleteError> {

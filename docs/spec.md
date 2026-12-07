@@ -1045,9 +1045,9 @@ takes an exclusive advisory lock on it (flock on Unix).
   itself is released by the kernel when the process ends, so there is no
   stale-lock handling.
 - The TUI holds the lock for its whole run. `asqr compact` (section 5.9)
-  and `asqr queues remove` (section 5.11) hold it for their work and
+  and `asqr queues hide` (section 5.11) hold it for their work and
   write `pid <pid> on <host>, running asqr compact` or `..., running asqr
-  queues remove` into the file; `prune` holds it for the few file
+  queues hide` into the file; `prune` holds it for the few file
   operations of removing an empty queue and writes nothing; the queue
   switcher and the start picker hold it to delete an empty queue
   (section 7.6) and write `..., running asqr to delete an empty queue`.
@@ -1070,10 +1070,10 @@ operations:
 - the error result of an invalid session (section 5.8);
 - `ask`, from its look at the draft to its write into the inbox
   (section 5.5);
-- `asqr queues remove`, from its look at the inbox to the deletion of
+- `asqr queues hide`, from its look at the inbox to the deletion of
   `active` (section 5.11).
 
-The lock is tried for about 2 seconds, by `asqr queues remove` for 200
+The lock is tried for about 2 seconds, by `asqr queues hide` for 200
 ms, as it holds the queue lock meanwhile and a starting asqr tries that
 one for 200 ms. When it stays taken, the
 operation does nothing and says "the queue is busy": `ask` refuses, the
@@ -1164,7 +1164,7 @@ files, which may be gone by then. `asqr withdraw` and `asqr ask
 copies, since only the asqr that shows the queue reads the settings.
 After the lock is let go of they read the files and record each as
 `not_kept`, with `keep` recorded as `off`, then replace the archived file
-under the lock as the worker does. `asqr queues remove --force` records
+under the lock as the worker does. `asqr queues hide --force` records
 the sessions it rejects the same way (section 5.11). A session that was rejected as invalid
 is archived as it is.
 
@@ -1451,7 +1451,7 @@ the draft is deleted. Every `asqr wait` for the session then ends, and
 - The withdrawn result stays in the outbox like any result, so `ask` of
   the same id afterwards needs `--force` (section 5.5).
 
-### 5.11 Queues in use and removing a queue
+### 5.11 Queues in use and hiding a queue
 
 A named queue is in use while its directory holds the file `active`,
 while a session waits in its inbox, or while an asqr watches it; the
@@ -1469,22 +1469,22 @@ row and the start picker too, under the queue lock. An `active` that is
 there already stays as it is. Read-only commands write nothing. A queue
 given by `--dir` gets no `active`.
 
-`asqr queues remove <name>` takes a named queue out of the lists for new
+`asqr queues hide <name>` takes a named queue out of the lists for new
 work. It deletes `active` and nothing else: the finished sessions, the
 results, the drafts and the month bundles stay, and `asqr history` and
 `asqr replay` show them as before. The next use writes `active` again. It
 prints what it did:
 
-    removed queue old-work from the lists; its finished sessions stay in asqr history
-    queue old-work is removed already
+    hid queue old-work; its finished sessions stay in asqr history
+    queue old-work is hidden already
 
 The second is the answer for a queue that is not in use, exit code 0.
 
 - A queue in which a session waits is refused, exit code 1: `error: 3
-  sessions wait in queue weekly; `asqr queues remove --force weekly`
-  removes it anyway and rejects them`. With `--force`, each waiting
+  sessions wait in queue weekly; `asqr queues hide --force weekly`
+  hides it anyway and rejects them`. With `--force`, each waiting
   session is rejected first, on the path of section 5.7, with the reason
-  `the person removed queue <name> while this session waited in it` and
+  `the person hid queue <name> while this session waited in it` and
   the note and answers of its draft as a rejected result carries them
   (section 4.1), an untouched default with `"defaulted": true`; a session
   without a draft, and a file that is no valid session, get none. `wait`
@@ -1494,10 +1494,10 @@ The second is the answer for a queue that is not in use, exit code 0.
   (section 5.7) and named on stderr, as `asqr: <id> was answered already;
   its result stays in the outbox` or `asqr: <id> waited next to an unread
   result of an earlier session; archived without a result`. The output
-  then reads `removed queue weekly from the lists and rejected its 3
-  waiting sessions; its finished sessions stay in asqr history`. A session
+  then reads `hid queue weekly and rejected its 3 waiting sessions; its
+  finished sessions stay in asqr history`. A session
   that cannot be rejected, as its file cannot be read or its result
-  written or archived, stops the removal: the queue stays in use, each
+  written or archived, stops the hiding: the queue stays in use, each
   session rejected before it is named as `asqr: rejected <id> before
   stopping`, and the error reads `error: cannot reject session <id> of
   queue <name>: <reason>; queue <name> stays in the lists`, with `; its
@@ -1514,27 +1514,29 @@ The second is the answer for a queue that is not in use, exit code 0.
   <holder>, tmux session <session>; switch that asqr to another queue or
   quit it first`, the tmux part where tmux still knows the holder's pane
   (section 5.6). A queue a command holds, `asqr compact` or another
-  removal, is busy: `error: cannot remove queue <name>: it is busy
+  hiding, is busy: `error: cannot hide queue <name>: it is busy
   (<holder>); try again in a moment`.
 - The default queue is refused: `error: the default queue cannot be
-  removed`. A name that is no queue name is a usage error with the
+  hidden`. A name that is no queue name is a usage error with the
   message of `--queue`. A queue without a directory is `error: no queue
   <name> under <root>`, and a queue directory that is a symbolic link,
   also one that leads to another queue or to the default queue, is
-  `error: queue <name> is a symbolic link; asqr removes only queue
+  `error: queue <name> is a symbolic link; asqr hides only queue
   directories`. The name is looked at as given, so a link whose name
   differs from its queue's only in case, which a filesystem that keeps
   case apart allows, is refused the same way. Where the filesystem
   ignores case, the output names the queue as its directory spells it.
 - `--queue` and `--dir` choose nothing here; a bad one is a usage error as
-  for every command (section 5.2). `--json` and `--removed` belong to the
-  listing and are a usage error with `remove`.
+  for every command (section 5.2). `--json` and `--hidden` belong to the
+  listing and are a usage error with `hide`. A name that starts with `-`
+  follows `--`, as in `asqr queues hide -- -x`, and asqr prints it so in
+  every command it names.
 
-The removal takes the queue lock, trying as long as a start does
+The hiding takes the queue lock, trying as long as a start does
 (section 5.6), and writes `pid <pid> on <host>, running asqr queues
-remove` into the lock file. Then it takes the drafts lock, trying as long,
+hide` into the lock file. Then it takes the drafts lock, trying as long,
 and holds both from its look at the inbox to the deletion of `active`. A
-drafts lock that stays taken is `error: cannot remove queue <name>: the
+drafts lock that stays taken is `error: cannot hide queue <name>: the
 queue is busy`, and nothing changes. So an `ask` or a start on the queue
 at that moment comes either before the look, and the queue is refused,
 or after the deletion, and writes `active` again. A start refused in that
@@ -1542,17 +1544,17 @@ moment names the holder as it does for `asqr compact`, and a switch or
 the start picker says `cannot switch to queue <name>: it is busy; try
 again in a moment` (section 7.9).
 Taking a lock makes the queue's directory (section 5.6): a queue that
-`prune` or a quitting asqr removes at the moment the removal takes its
+`prune` or a quitting asqr removes at the moment the hiding takes its
 locks comes back as a directory that holds only its lock files, is
-answered as removed already, and is listed by `asqr queues --removed`
+answered as hidden already, and is listed by `asqr queues --hidden`
 until the next `prune` or a quitting asqr removes it.
 
 The queue switcher and the start picker take a queue out of the lists
-on `backspace` after a question (section 7.6), as `asqr queues remove`
+on `backspace` after a question (section 7.6), as `asqr queues hide`
 without `--force` does, and delete a queue that holds nothing instead
-(section 5.9); they never remove a queue in which sessions wait.
+(section 5.9); they never hide or delete a queue in which sessions wait.
 
-A tmux session's pin of a removed queue stays (section 7.1); the next
+A tmux session's pin of a hidden queue stays (section 7.1); the next
 `ask` or start there writes `active`.
 
 asqr 0.16.0 and earlier know no `active`. Their `ask`, start and switch do
@@ -1577,8 +1579,8 @@ watches it, and the default queue always.
 | `asqr status [--json] [--limit <count> \| --all] [--since <age>]` | waiting sessions (with or without a draft answer), answered sessions (results in the outbox), and the lock holder |
 | `asqr history [--json] [--all] [--limit <count>] [--since <age>]` | the finished sessions of the queue, newest first, each with the reference `asqr replay` takes (section 6.5) |
 | `asqr replay <ref> [--json] [--extract <dir>]` | opens a finished session read-only in the terminal UI, or with `--json` or `--extract` prints or writes it as data (section 6.5, 7.11) |
-| `asqr queues [--json] [--removed]` | the named queues in use, or with `--removed` the others, the sessions waiting in each and its results, and the asqr watching it (section 6.5) |
-| `asqr queues remove <name> [--force]` | takes a named queue out of the lists for new work, keeping its finished sessions; `--force` rejects the sessions waiting in it first (section 5.11) |
+| `asqr queues [--json] [--hidden]` | the named queues in use, or with `--hidden` the others, the sessions waiting in each and its results, and the asqr watching it (section 6.5) |
+| `asqr queues hide <name> [--force]` | takes a named queue out of the lists for new work, keeping its finished sessions; `--force` rejects the sessions waiting in it first (section 5.11) |
 | `asqr paths [--json]` | section 5.2 |
 | `asqr validate <file>`, `asqr schema [--result]` | sections 3.4 and 3.5 |
 | `asqr compact [--all]` | bundles sessions and results older than 30 days into month bundles (section 5.9) |
@@ -1760,10 +1762,9 @@ default           0       516  nobody
 `answered_total`, `watched_by` (the first line of the lock, or `null`)
 and `tmux_session` (or `null`).
 
-`--removed` lists the named queues that are not in use instead, the ones
-`asqr queues remove` took out of the lists and those not used since
-`active` came to be (section 5.11), in the same forms. `asqr queues remove`
-is in section 5.11.
+`--hidden` lists the named queues that are not in use instead, the ones
+`asqr queues hide` hid and those not used since `active` came to be
+(section 5.11), in the same forms. `asqr queues hide` is in section 5.11.
 
 `asqr history` lists the finished sessions of the queue: the loose
 files `archive/<id>.<ulid>.json` and the `sessions/` entries of the month
@@ -1951,7 +1952,7 @@ session ended shows in its row and never as 10 to 14.
 | Code | Meaning |
 |---|---|
 | 0 | success: the result is `submitted`, or the file was dropped (`ask` without `--wait`), or `withdraw` withdrew the session, or the command did its job |
-| 1 | failure of asqr itself (I/O, a refused `ask`, `withdraw` or `queues remove`, a held lock, no terminal) |
+| 1 | failure of asqr itself (I/O, a refused `ask`, `withdraw` or `queues hide`, a held lock, no terminal) |
 | 2 | usage error |
 | 10 | the result is `cancelled` |
 | 11 | the result is `error`, or a file fails validation |
@@ -2123,10 +2124,10 @@ and `esc` stops typing there and does nothing elsewhere. While the
 new-queue row has the keys, the key bar is the switcher's typing bar,
 `enter  create   esc  stop typing`, with the version at its right end.
 `backspace` deletes the queue under the cursor where it holds nothing,
-or removes it from the lists, as in the switcher (section 7.6), with the
-same questions, keys and notices; the key bar reads `↑/↓  move   enter
-watch   backspace  remove   q  quit`, with `delete` for a queue that
-holds nothing. The picker stays open on the queues left, the cursor
+or hides it, as in the switcher (section 7.6), with the same questions,
+keys and notices; the key bar reads `↑/↓  move   enter  watch
+backspace  hide   q  quit`, with `delete` for a queue that holds
+nothing. The picker stays open on the queues left, the cursor
 where the switcher puts it.
 
 The first time `asqr` or `asqr watch` starts with no settings file (section
@@ -2768,17 +2769,17 @@ Overlays and dialogs:
   - `↑`/`↓` and `k`/`j` move, `enter` switches to the queue under the
     cursor and closes, on the watched queue it only closes. `esc`, `q`
     and `w` close, `ctrl-c` quits. The key bar reads `↑/↓  move   enter
-    switch   backspace  remove   esc/q  close`, with `backspace` as the
+    switch   backspace  hide   esc/q  close`, with `backspace` as the
     next bullet says.
   - `backspace` on a queue's row deletes the queue where it held nothing
     when the switcher looked, as `prune` counts it (section 5.9, ADR
-    114), and otherwise takes it out of the lists for new work (section
-    5.11, ADR 108), after a question. The status line asks `! delete
-    queue <name>? It holds nothing.` or `! remove queue <name> from the
-    lists? Its history stays.`, in the warning colour and before any
-    other notice, and the key bar reads `enter/y  delete   any other key
-    keep` or `enter/y  remove   any other key  keep`. `enter` or `y`
-    deletes or removes the queue; any other key keeps it and does
+    114), and otherwise hides it, takes it out of the lists for new work
+    (section 5.11, ADR 108), after a question. The status line asks `!
+    delete queue <name>? It holds nothing.` or `! hide queue <name>? Its
+    history stays.`, in the warning colour and before any other notice,
+    and the key bar reads `enter/y  delete   any other key  keep` or
+    `enter/y  hide   any other key  keep`. `enter` or `y` deletes or
+    hides the queue; any other key keeps it and does
     nothing else, `ctrl-c` quits, and a paste goes nowhere. The deletion
     looks at the queue again under both locks, as on quitting (section
     7.1), and keeps a queue where something arrived meanwhile. The dialog
@@ -2787,11 +2788,11 @@ Overlays and dialogs:
     the queues looked at again, with the cursor on the same row or the
     last queue's, never on the new-queue row.
   - The key bar names `backspace` on every queue row: `backspace
-    delete` where the queue held nothing, `backspace  remove` on a queue
+    delete` where the queue held nothing, `backspace  hide` on a queue
     with data, the default queue and a queue given by `--dir`. The
-    switcher does not delete or remove the queue this asqr watches, a
+    switcher does not delete or hide the queue this asqr watches, a
     queue given by `--dir`, the default queue, or a queue in which
-    sessions wait, which the command line removes with `--force`; on
+    sessions wait, which `asqr queues hide --force` hides; on
     those rows the key and its description are dim, and `backspace` says
     why in the status line (section 7.9). A bar too narrow for every
     hint leaves out `esc/q  close` first, then `backspace`. On the
@@ -3211,7 +3212,7 @@ keeps the session and shows its own notice instead.
   old queue is left behind. The third, a warning, shows where tmux
   refused the pin. The last four are errors, and asqr stays on the
   queue it watched: another asqr took the queue first; a command such as
-  `asqr compact` or `asqr queues remove` held it, which names itself in
+  `asqr compact` or `asqr queues hide` held it, which names itself in
   the lock file (section 5.6); its directories,
   its inbox watcher or its first read failed; or the draft of a session
   of the old queue could not be saved, whose answers stay on screen.
@@ -3226,29 +3227,29 @@ keeps the session and shows its own notice instead.
   name:
 
       ✔ deleted queue scratch
-      ✔ removed queue old-work
+      ✔ hid queue old-work
       queue scratch is deleted already
-      queue old-work is removed already
+      queue old-work is hidden already
       ! queue scratch is no longer empty; it stays
-      ! 3 sessions wait in weekly; asqr queues remove --force weekly removes it
-      ! asqr watches asqr-todos itself; switch to another queue to remove it
+      ! 3 sessions wait in weekly; asqr queues hide --force weekly hides it
+      ! asqr watches asqr-todos itself; switch to another queue to hide it
       ! asqr watches scratch itself; switch to another queue to delete it
-      ! a queue given by --dir is your own directory; asqr removes only named queues
-      ! the default queue cannot be removed
+      ! a queue given by --dir is your own directory; asqr hides only named queues
+      ! the default queue cannot be hidden
       ✗ another asqr is watching queue weekly
-      ✗ cannot remove queue weekly: it is busy; try again in a moment
+      ✗ cannot hide queue weekly: it is busy; try again in a moment
       ✗ cannot delete queue scratch: it is busy; try again in a moment
-      ✗ cannot remove queue weekly: <reason>
+      ✗ cannot hide queue weekly: <reason>
       ✗ cannot delete queue scratch: <reason>
 
   The first four are news, the third and fourth for a queue that was
   gone or out of the lists already. The warnings say why `backspace`
-  deleted or removed nothing: something arrived in a queue that held
+  deleted or hid nothing: something arrived in a queue that held
   nothing when the switcher looked; a session arrived in a queue after
   the switcher listed it; or the switcher refuses the queue, where the
   watched queue's warning says `delete it` for a queue that holds
   nothing. The errors say that another asqr took the queue, a command
-  such as `asqr compact` held it, or the deletion or the removal failed
+  such as `asqr compact` held it, or the deletion or the hiding failed
   (sections 5.9 and 5.11), `<reason>` being `the queue is busy` where
   the drafts lock was taken.
 - A replaced session file keeps the answers that still fit (section

@@ -25,13 +25,13 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::render::{Drawn, View, draw, picture, shorten_from_left};
 use super::{
     App, Applied, EditRequest, Held, Inbox, Notice, OpenedFiles, QueueChoice, Refusal,
-    SessionState, Tone, delete_from_disk, edited_text, editor_file, remove_from_lists,
+    SessionState, Tone, delete_from_disk, edited_text, editor_file, hide_from_lists,
     session_progress, switch_queue,
 };
 use crate::graphics::{KittyDeletes, Writes};
 use crate::keep::worker::KeepWorker;
 use crate::pairing::TmuxFailure;
-use crate::queue::{DeleteError, QueueLocation, RemoveError, Removed, WaitingQueue};
+use crate::queue::{DeleteError, Hidden, HideError, QueueLocation, WaitingQueue};
 use crate::settings::SettingsStore;
 
 /// What wakes the loop.
@@ -131,9 +131,9 @@ pub trait Host {
     /// watched so far, then pins it where asqr pins its queue. Says what
     /// tmux said to the pin.
     fn switch(&mut self, held: Held) -> Result<(), TmuxFailure>;
-    /// Takes the queue at `target` out of the lists for new work, without
-    /// `--force` (ADR 108).
-    fn remove_queue(&mut self, target: &QueueLocation) -> Result<Removed, RemoveError>;
+    /// Hides the queue at `target`, takes it out of the lists for new work,
+    /// without `--force` (ADR 108).
+    fn hide_queue(&mut self, target: &QueueLocation) -> Result<Hidden, HideError>;
     /// Deletes the queue at `target`, which held nothing (ADR 114).
     fn delete_queue(&mut self, target: &QueueLocation) -> Result<(), DeleteError>;
 }
@@ -656,7 +656,7 @@ where
                 app.set_elsewhere(host.elsewhere());
             }
             Applied::Switch(target) => switch_queue(&target, app, inbox, view, host),
-            Applied::RemoveQueue(target) => remove_from_lists(&target, app, host),
+            Applied::HideQueue(target) => hide_from_lists(&target, app, host),
             Applied::DeleteQueue(target) => delete_from_disk(&target, app, host),
             Applied::SettingsChanged => view.set_settings(&app.settings().effective()),
         }
@@ -730,8 +730,8 @@ mod tests {
         choice: Option<QueueChoice>,
         /// The queues switched to, whose locks and watchers it keeps.
         switched: Vec<Held>,
-        /// The queues the switcher asked to remove, in order.
-        removed: Vec<QueueLocation>,
+        /// The queues the switcher asked to hide, in order.
+        hidden: Vec<QueueLocation>,
         /// The queues the switcher asked to delete, in order.
         deleted: Vec<QueueLocation>,
         /// tmux refuses the pin after a switch, when set.
@@ -767,10 +767,10 @@ mod tests {
             }
         }
 
-        /// The removal the terminal makes, in the test's directories.
-        fn remove_queue(&mut self, target: &QueueLocation) -> Result<Removed, RemoveError> {
-            self.removed.push(target.clone());
-            crate::queue::remove_queue(target, false)
+        /// The hiding the terminal makes, in the test's directories.
+        fn hide_queue(&mut self, target: &QueueLocation) -> Result<Hidden, HideError> {
+            self.hidden.push(target.clone());
+            crate::queue::hide_queue(target, false)
         }
 
         /// The deletion the terminal makes, in the test's directories.
@@ -1980,7 +1980,7 @@ mod tests {
     }
 
     #[test]
-    fn y_on_the_question_removes_the_queue_and_the_switcher_stays_open() {
+    fn y_on_the_question_hides_the_queue_and_the_switcher_stays_open() {
         let (mut harness, old) = three_queues();
         harness.host.looked_elsewhere = 0;
 
@@ -1994,15 +1994,15 @@ mod tests {
             ])
             .expect("runs");
 
-        assert_eq!(harness.host.removed, std::slice::from_ref(&old));
+        assert_eq!(harness.host.hidden, std::slice::from_ref(&old));
         assert!(!old.active_marker().exists(), "out of the lists");
         assert!(old.archive().is_dir(), "its history stays");
         let screen = harness.screen();
         assert!(screen.contains("╭ Queues "), "{screen}");
-        assert!(screen.contains("✔ removed queue old"), "{screen}");
+        assert!(screen.contains("✔ hid queue old"), "{screen}");
         assert_eq!(
             harness.host.looked_elsewhere, 2,
-            "at the start and after the removal"
+            "at the start and after the hiding"
         );
     }
 
@@ -2023,7 +2023,7 @@ mod tests {
             .expect("runs");
 
         assert_eq!(harness.host.deleted, std::slice::from_ref(&old));
-        assert!(harness.host.removed.is_empty());
+        assert!(harness.host.hidden.is_empty());
         assert!(!old.dir().exists(), "the queue is gone");
         let screen = harness.screen();
         assert!(screen.contains("╭ Queues "), "{screen}");
@@ -2031,7 +2031,7 @@ mod tests {
     }
 
     #[test]
-    fn a_removal_the_queue_refuses_is_a_notice() {
+    fn a_hiding_the_queue_refuses_is_a_notice() {
         let (mut harness, old) = three_queues();
         // A session arrived in `old` after the switcher looked.
         fs::write(old.inbox().join("late.json"), SESSION).expect("written");
@@ -2049,7 +2049,7 @@ mod tests {
         assert!(old.active_marker().is_file());
         let screen = harness.screen();
         assert!(
-            screen.contains("1 session waits in old; asqr queues remove --force old"),
+            screen.contains("1 session waits in old; asqr queues hide --force old"),
             "{screen}"
         );
     }

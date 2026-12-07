@@ -69,32 +69,32 @@ fn in_use(root: &Path, name: &str) -> bool {
 
 /// The reason `--force` gives a session of queue `name`.
 fn reason(name: &str) -> String {
-    format!("the person removed queue {name} while this session waited in it")
+    format!("the person hid queue {name} while this session waited in it")
 }
 
-/// The sessions `removed` rejected; it must have removed the queue.
-fn rejected(removed: Removed) -> Vec<Rejection> {
-    match removed {
-        Removed::Now { rejected } => rejected,
-        Removed::Already => panic!("removed now, not already"),
+/// The sessions `hidden` rejected; it must have hidden the queue.
+fn rejected(hidden: Hidden) -> Vec<Rejection> {
+    match hidden {
+        Hidden::Now { rejected } => rejected,
+        Hidden::Already => panic!("hidden now, not already"),
     }
 }
 
 // =========================================================================
-// Removing
+// Hiding
 // =========================================================================
 
 #[test]
-fn removing_takes_the_marker_and_keeps_every_file() {
+fn hiding_takes_the_marker_and_keeps_every_file() {
     let root = root();
     let old = used(root.path(), "old");
     let archived = archived_file(&old);
     fs::write(old.outbox().join("done.json"), "{}").expect("result");
     fs::write(old.drafts().join("left.json"), "{}").expect("draft");
 
-    let removed = remove_queue(&old, false).expect("removes");
+    let hidden = hide_queue(&old, false).expect("hides");
 
-    assert_eq!(removed, Removed::Now { rejected: vec![] });
+    assert_eq!(hidden, Hidden::Now { rejected: vec![] });
     assert!(!old.active_marker().exists());
     assert!(archived.is_file());
     assert!(old.outbox().join("done.json").is_file());
@@ -108,12 +108,9 @@ fn refuses_a_queue_in_which_a_session_waits() {
     let work = used(root.path(), "work");
     asked(&work, "first");
 
-    let refused = remove_queue(&work, false);
+    let refused = hide_queue(&work, false);
 
-    assert!(
-        matches!(refused, Err(RemoveError::Waiting(1))),
-        "{refused:?}"
-    );
+    assert!(matches!(refused, Err(HideError::Waiting(1))), "{refused:?}");
     assert!(work.active_marker().is_file());
     assert!(work.inbox().join("first.json").is_file());
 }
@@ -124,10 +121,10 @@ fn refuses_a_watched_queue_and_names_its_holder() {
     let work = used(root.path(), "work");
     let _watching = lock_queue(&work, None).expect("an asqr watches it");
 
-    let refused = remove_queue(&work, false);
+    let refused = hide_queue(&work, false);
 
     match refused {
-        Err(RemoveError::Held(holder)) => assert_eq!(
+        Err(HideError::Held(holder)) => assert_eq!(
             holder.text,
             format!(
                 "pid {} on {}",
@@ -146,10 +143,10 @@ fn a_queue_a_command_holds_is_refused_with_the_commands_text() {
     let work = used(root.path(), "work");
     let _compacting = lock_queue_for(&work, 1, "asqr compact").expect("compact holds it");
 
-    let refused = remove_queue(&work, false);
+    let refused = hide_queue(&work, false);
 
     match refused {
-        Err(RemoveError::Held(holder)) => {
+        Err(HideError::Held(holder)) => {
             assert!(
                 holder.text.ends_with(", running asqr compact"),
                 "{holder:?}"
@@ -165,7 +162,7 @@ fn refuses_while_the_drafts_lock_stays_taken() {
     let work = used(root.path(), "work");
     let _busy = lock_drafts(&work, 1).expect("an ask holds it");
 
-    let refused = remove_queue_with(
+    let refused = hide_queue_with(
         &work,
         false,
         Gate {
@@ -174,7 +171,7 @@ fn refuses_while_the_drafts_lock_stays_taken() {
         },
     );
 
-    assert!(matches!(refused, Err(RemoveError::Busy)), "{refused:?}");
+    assert!(matches!(refused, Err(HideError::Busy)), "{refused:?}");
     assert!(work.active_marker().is_file());
 }
 
@@ -186,9 +183,9 @@ fn refuses_a_symbolic_link() {
     std::os::unix::fs::symlink(target.path(), root.path().join("queues/linked")).expect("linked");
     fs::write(target.path().join("active"), "").expect("marker");
 
-    let refused = remove_queue(&QueueLocation::named(root.path(), "linked"), false);
+    let refused = hide_queue(&QueueLocation::named(root.path(), "linked"), false);
 
-    assert!(matches!(refused, Err(RemoveError::Link)), "{refused:?}");
+    assert!(matches!(refused, Err(HideError::Link)), "{refused:?}");
     assert!(target.path().join("active").is_file());
 }
 
@@ -198,9 +195,9 @@ fn a_link_to_another_queue_is_refused_and_that_queue_keeps_active() {
     let work = used(root.path(), "work");
     std::os::unix::fs::symlink(work.dir(), root.path().join("queues/alias")).expect("linked");
 
-    let refused = remove_queue(&QueueLocation::named(root.path(), "alias"), false);
+    let refused = hide_queue(&QueueLocation::named(root.path(), "alias"), false);
 
-    assert!(matches!(refused, Err(RemoveError::Link)), "{refused:?}");
+    assert!(matches!(refused, Err(HideError::Link)), "{refused:?}");
     assert!(work.active_marker().is_file());
 }
 
@@ -208,9 +205,9 @@ fn a_link_to_another_queue_is_refused_and_that_queue_keeps_active() {
 fn the_default_queue_before_its_first_use_is_refused_as_the_default() {
     let root = root();
 
-    let refused = remove_queue(&QueueLocation::named(root.path(), DEFAULT_QUEUE), false);
+    let refused = hide_queue(&QueueLocation::named(root.path(), DEFAULT_QUEUE), false);
 
-    assert!(matches!(refused, Err(RemoveError::Default)), "{refused:?}");
+    assert!(matches!(refused, Err(HideError::Default)), "{refused:?}");
 }
 
 #[test]
@@ -219,9 +216,9 @@ fn a_link_to_the_default_queue_is_refused_as_a_link() {
     let default = used(root.path(), DEFAULT_QUEUE);
     std::os::unix::fs::symlink(default.dir(), root.path().join("queues/main")).expect("linked");
 
-    let refused = remove_queue(&QueueLocation::named(root.path(), "main"), false);
+    let refused = hide_queue(&QueueLocation::named(root.path(), "main"), false);
 
-    assert!(matches!(refused, Err(RemoveError::Link)), "{refused:?}");
+    assert!(matches!(refused, Err(HideError::Link)), "{refused:?}");
 }
 
 #[test]
@@ -229,21 +226,21 @@ fn a_queue_that_is_not_there_is_an_error_and_nothing_is_made() {
     let root = root();
     let ghost = QueueLocation::named(root.path(), "ghost");
 
-    let refused = remove_queue(&ghost, false);
+    let refused = hide_queue(&ghost, false);
 
-    assert!(matches!(refused, Err(RemoveError::NotThere)), "{refused:?}");
+    assert!(matches!(refused, Err(HideError::NotThere)), "{refused:?}");
     assert!(!ghost.dir().exists());
 }
 
 #[test]
-fn a_dir_queue_is_no_queue_to_remove() {
+fn a_dir_queue_is_no_queue_to_hide() {
     let dir = tempfile::tempdir().expect("a directory of the person's");
     let location = QueueLocation::at(dir.path());
     location.create_layout().expect("layout");
 
-    let refused = remove_queue(&location, false);
+    let refused = hide_queue(&location, false);
 
-    assert!(matches!(refused, Err(RemoveError::NotThere)), "{refused:?}");
+    assert!(matches!(refused, Err(HideError::NotThere)), "{refused:?}");
 }
 
 #[test]
@@ -252,18 +249,18 @@ fn a_file_where_a_queue_would_be_is_no_queue() {
     fs::create_dir_all(root.path().join("queues")).expect("queues");
     fs::write(root.path().join("queues/stray"), "").expect("a file");
 
-    let refused = remove_queue(&QueueLocation::named(root.path(), "stray"), false);
+    let refused = hide_queue(&QueueLocation::named(root.path(), "stray"), false);
 
-    assert!(matches!(refused, Err(RemoveError::NotThere)), "{refused:?}");
+    assert!(matches!(refused, Err(HideError::NotThere)), "{refused:?}");
 }
 
-/// Runs `remove` with the directory `dir` read-only, and makes it writable
+/// Runs `act` with the directory `dir` read-only, and makes it writable
 /// again before the test looks at the outcome.
-fn with_read_only<T>(dir: &Path, mode: u32, remove: impl FnOnce() -> T) -> T {
+fn with_read_only<T>(dir: &Path, mode: u32, act: impl FnOnce() -> T) -> T {
     use std::os::unix::fs::PermissionsExt;
 
     fs::set_permissions(dir, fs::Permissions::from_mode(mode)).expect("permissions change");
-    let outcome = remove();
+    let outcome = act();
     fs::set_permissions(dir, fs::Permissions::from_mode(0o755)).expect("permissions back");
     outcome
 }
@@ -274,10 +271,10 @@ fn a_root_that_cannot_be_searched_is_an_error() {
     let work = used(root.path(), "work");
     let queues = root.path().join("queues");
 
-    let failed = with_read_only(&queues, 0o000, || remove_queue(&work, false));
+    let failed = with_read_only(&queues, 0o000, || hide_queue(&work, false));
 
     assert!(
-        matches!(&failed, Err(RemoveError::Io(error)) if error.kind() == io::ErrorKind::PermissionDenied),
+        matches!(&failed, Err(HideError::Io(error)) if error.kind() == io::ErrorKind::PermissionDenied),
         "{failed:?}"
     );
 }
@@ -287,10 +284,10 @@ fn a_queue_lock_that_cannot_be_made_is_an_error() {
     let root = root();
     let work = used(root.path(), "work");
 
-    let failed = with_read_only(work.dir(), 0o500, || remove_queue(&work, false));
+    let failed = with_read_only(work.dir(), 0o500, || hide_queue(&work, false));
 
     assert!(
-        matches!(&failed, Err(RemoveError::Io(error)) if error.kind() == io::ErrorKind::PermissionDenied),
+        matches!(&failed, Err(HideError::Io(error)) if error.kind() == io::ErrorKind::PermissionDenied),
         "{failed:?}"
     );
     assert!(work.active_marker().is_file());
@@ -303,10 +300,10 @@ fn a_drafts_lock_that_cannot_be_made_is_an_error() {
     // The queue lock file exists, as after any asqr watched the queue.
     drop(lock_queue(&work, None).expect("locks"));
 
-    let failed = with_read_only(work.dir(), 0o500, || remove_queue(&work, false));
+    let failed = with_read_only(work.dir(), 0o500, || hide_queue(&work, false));
 
     assert!(
-        matches!(&failed, Err(RemoveError::Io(error)) if error.kind() == io::ErrorKind::PermissionDenied),
+        matches!(&failed, Err(HideError::Io(error)) if error.kind() == io::ErrorKind::PermissionDenied),
         "{failed:?}"
     );
     assert!(work.active_marker().is_file());
@@ -320,7 +317,7 @@ fn a_marker_that_cannot_be_deleted_is_an_error() {
     let work = used(root.path(), "work");
     let dir = work.dir().to_path_buf();
 
-    let failed = remove_queue_with(
+    let failed = hide_queue_with(
         &work,
         false,
         Gate {
@@ -336,7 +333,7 @@ fn a_marker_that_cannot_be_deleted_is_an_error() {
     fs::set_permissions(work.dir(), fs::Permissions::from_mode(0o755)).expect("writable again");
 
     match failed {
-        Err(RemoveError::Unmarked { error, rejected }) => {
+        Err(HideError::Unmarked { error, rejected }) => {
             assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
             assert_eq!(rejected, vec![]);
         }
@@ -355,7 +352,7 @@ fn a_marker_that_cannot_be_deleted_after_force_names_the_sessions_rejected() {
     let dir = work.dir().to_path_buf();
     let mut checks = 0;
 
-    let failed = remove_queue_with(
+    let failed = hide_queue_with(
         &work,
         true,
         Gate {
@@ -376,7 +373,7 @@ fn a_marker_that_cannot_be_deleted_after_force_names_the_sessions_rejected() {
     fs::set_permissions(work.dir(), fs::Permissions::from_mode(0o755)).expect("writable again");
 
     match failed {
-        Err(RemoveError::Unmarked { error, rejected }) => {
+        Err(HideError::Unmarked { error, rejected }) => {
             assert_eq!(error.kind(), io::ErrorKind::PermissionDenied);
             assert_eq!(rejected.len(), 1);
             assert_eq!(rejected[0].id, "first");
@@ -394,10 +391,10 @@ fn an_archive_that_cannot_take_a_rejected_session_stops_with_its_result_written(
     let work = used(root.path(), "work");
     asked(&work, "first");
 
-    let stopped = with_read_only(&work.archive(), 0o500, || remove_queue(&work, true));
+    let stopped = with_read_only(&work.archive(), 0o500, || hide_queue(&work, true));
 
     match stopped {
-        Err(RemoveError::Stopped {
+        Err(HideError::Stopped {
             id,
             error,
             rejected,
@@ -420,9 +417,9 @@ fn refuses_the_default_queue() {
     let root = root();
     let default = used(root.path(), DEFAULT_QUEUE);
 
-    let refused = remove_queue(&default, false);
+    let refused = hide_queue(&default, false);
 
-    assert!(matches!(refused, Err(RemoveError::Default)), "{refused:?}");
+    assert!(matches!(refused, Err(HideError::Default)), "{refused:?}");
     assert!(default.active_marker().is_file());
 }
 
@@ -434,22 +431,22 @@ fn refuses_the_default_queue_spelled_otherwise_where_the_filesystem_ignores_case
     // On a filesystem that keeps case apart, `Default` is no queue.
     let ignores_case = upper.dir().exists();
 
-    let refused = remove_queue(&upper, false);
+    let refused = hide_queue(&upper, false);
 
     if ignores_case {
-        assert!(matches!(refused, Err(RemoveError::Default)), "{refused:?}");
+        assert!(matches!(refused, Err(HideError::Default)), "{refused:?}");
     } else {
-        assert!(matches!(refused, Err(RemoveError::NotThere)), "{refused:?}");
+        assert!(matches!(refused, Err(HideError::NotThere)), "{refused:?}");
     }
 }
 
 #[test]
-fn removing_a_removed_queue_says_so() {
+fn hiding_a_hidden_queue_says_so() {
     let root = root();
     let old = used(root.path(), "old");
-    remove_queue(&old, false).expect("removes");
+    hide_queue(&old, false).expect("hides");
 
-    assert_eq!(remove_queue(&old, false).expect("again"), Removed::Already);
+    assert_eq!(hide_queue(&old, false).expect("again"), Hidden::Already);
 }
 
 // =========================================================================
@@ -457,12 +454,12 @@ fn removing_a_removed_queue_says_so() {
 // =========================================================================
 
 #[test]
-fn the_removal_holds_both_locks_from_the_look_to_the_deletion() {
+fn the_hiding_holds_both_locks_from_the_look_to_the_deletion() {
     let root = root();
     let old = used(root.path(), "old");
     let seen = RefCell::new(Vec::new());
 
-    remove_queue_with(
+    hide_queue_with(
         &old,
         false,
         Gate {
@@ -480,7 +477,7 @@ fn the_removal_holds_both_locks_from_the_look_to_the_deletion() {
             }),
         },
     )
-    .expect("removes");
+    .expect("hides");
 
     let seen = seen.into_inner();
     assert_eq!(seen.len(), 1, "the look at the inbox ran under the gate");
@@ -489,7 +486,7 @@ fn the_removal_holds_both_locks_from_the_look_to_the_deletion() {
     assert!(
         holder
             .as_deref()
-            .is_some_and(|text| text.ends_with(", running asqr queues remove")),
+            .is_some_and(|text| text.ends_with(", running asqr queues hide")),
         "{holder:?}"
     );
     assert!(marked, "the marker goes after the look");
@@ -497,10 +494,10 @@ fn the_removal_holds_both_locks_from_the_look_to_the_deletion() {
 }
 
 #[test]
-fn an_ask_after_the_removal_marks_the_queue_again() {
+fn an_ask_after_the_hiding_marks_the_queue_again() {
     let root = root();
     let old = used(root.path(), "old");
-    remove_queue(&old, false).expect("removes");
+    hide_queue(&old, false).expect("hides");
 
     asked(&old, "later");
 
@@ -509,10 +506,10 @@ fn an_ask_after_the_removal_marks_the_queue_again() {
 }
 
 #[test]
-fn an_asqr_starting_after_the_removal_marks_the_queue_again() {
+fn an_asqr_starting_after_the_hiding_marks_the_queue_again() {
     let root = root();
     let old = used(root.path(), "old");
-    remove_queue(&old, false).expect("removes");
+    hide_queue(&old, false).expect("hides");
 
     let _watching = lock_queue(&old, None).expect("an asqr starts on it");
     old.create_layout().expect("layout");
@@ -543,7 +540,7 @@ fn force_rejects_a_waiting_session_with_the_answers_of_its_draft() {
     draft.note = Some("  first thoughts  ".into());
     save_draft(&work, &draft).expect("saved");
 
-    let rejected = rejected(remove_queue(&work, true).expect("removes"));
+    let rejected = rejected(hide_queue(&work, true).expect("hides"));
 
     assert_eq!(rejected.len(), 1);
     assert_eq!(
@@ -568,7 +565,7 @@ fn force_without_a_draft_rejects_without_answers() {
     let work = used(root.path(), "work");
     asked(&work, "first");
 
-    remove_queue(&work, true).expect("removes");
+    hide_queue(&work, true).expect("hides");
 
     let result = outbox_result(&work, "first");
     assert_eq!(result.status, Status::Cancelled);
@@ -584,7 +581,7 @@ fn force_rejects_an_invalid_session_without_answers() {
     draft.note = Some("a note".into());
     save_draft(&work, &draft).expect("saved");
 
-    remove_queue(&work, true).expect("removes");
+    hide_queue(&work, true).expect("hides");
 
     let result = outbox_result(&work, "broken");
     assert_eq!(result.status, Status::Cancelled);
@@ -607,7 +604,7 @@ fn force_rejects_a_session_that_does_not_validate_without_its_draft() {
     draft.note = Some("a note".into());
     save_draft(&work, &draft).expect("saved");
 
-    remove_queue(&work, true).expect("removes");
+    hide_queue(&work, true).expect("hides");
 
     let result = outbox_result(&work, "empty");
     assert_eq!(result.status, Status::Cancelled);
@@ -621,7 +618,7 @@ fn a_session_that_leaves_the_inbox_meanwhile_is_left_to_whoever_took_it() {
     asked(&work, "first");
     let inbox = work.inbox();
 
-    let removed = remove_queue_with(
+    let hidden = hide_queue_with(
         &work,
         true,
         Gate {
@@ -635,21 +632,21 @@ fn a_session_that_leaves_the_inbox_meanwhile_is_left_to_whoever_took_it() {
         },
     );
 
-    assert_eq!(rejected(removed.expect("removes")), vec![]);
+    assert_eq!(rejected(hidden.expect("hides")), vec![]);
     assert!(!work.outbox().join("first.json").exists());
     assert!(!work.active_marker().exists());
 }
 
 #[test]
-fn a_result_that_cannot_be_written_stops_the_removal() {
+fn a_result_that_cannot_be_written_stops_the_hiding() {
     let root = root();
     let work = used(root.path(), "work");
     asked(&work, "first");
 
-    let stopped = with_read_only(&work.outbox(), 0o500, || remove_queue(&work, true));
+    let stopped = with_read_only(&work.outbox(), 0o500, || hide_queue(&work, true));
 
     match stopped {
-        Err(RemoveError::Stopped {
+        Err(HideError::Stopped {
             id,
             rejected,
             result_written,
@@ -679,7 +676,7 @@ fn force_completes_an_interrupted_finish_as_recovery_does() {
     write_result(&work, "first", &answered);
     save_draft(&work, &SessionResult::draft("first", "q", vec![])).expect("saved");
 
-    let rejected = rejected(remove_queue(&work, true).expect("removes"));
+    let rejected = rejected(hide_queue(&work, true).expect("hides"));
 
     assert_eq!(rejected[0].how, Ended::Completed);
     assert!(rejected[0].archived.is_some());
@@ -696,7 +693,7 @@ fn force_archives_a_session_next_to_an_unread_earlier_result() {
     fs::write(work.inbox().join("first.json"), SESSION).expect("dropped by hand");
     save_draft(&work, &SessionResult::draft("first", "q", vec![])).expect("saved");
 
-    let rejected = rejected(remove_queue(&work, true).expect("removes"));
+    let rejected = rejected(hide_queue(&work, true).expect("hides"));
 
     assert_eq!(rejected[0].how, Ended::ArchivedUnanswered);
     assert_eq!(outbox_result(&work, "first"), earlier);
@@ -718,7 +715,7 @@ fn a_result_written_after_the_look_archives_the_session_unanswered() {
     let writer = work.clone();
     let mut checks = 0;
 
-    let removed = remove_queue_with(
+    let hidden = hide_queue_with(
         &work,
         true,
         Gate {
@@ -736,7 +733,7 @@ fn a_result_written_after_the_look_archives_the_session_unanswered() {
         },
     );
 
-    let rejected = rejected(removed.expect("removes"));
+    let rejected = rejected(hidden.expect("hides"));
     assert_eq!(rejected[0].how, Ended::ArchivedUnanswered);
     assert_eq!(outbox_result(&work, "first"), foreign);
     assert!(work.drafts().join("first.json").is_file());
@@ -764,11 +761,11 @@ fn force_stops_at_a_session_it_cannot_read_and_keeps_the_queue_in_use() {
         .expect("time set");
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).expect("unreadable");
 
-    let stopped = remove_queue(&work, true);
+    let stopped = hide_queue(&work, true);
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o600)).expect("readable again");
 
     match stopped {
-        Err(RemoveError::Stopped {
+        Err(HideError::Stopped {
             id,
             rejected,
             result_written,

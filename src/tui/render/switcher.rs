@@ -65,7 +65,7 @@ pub fn draw_picker(
     .areas(area);
     let buf = frame.buffer_mut();
     Line::from(Span::styled(" asqr", theme::app_name())).render(title, buf);
-    // The question about a removal comes before a notice, as the key bar
+    // The question about a hiding comes before a notice, as the key bar
     // answers it.
     let question = picker.confirming().map(confirm_question);
     if let Some(notice) = question.as_ref().or(notice) {
@@ -692,8 +692,8 @@ mod tests {
         assert_eq!(
             row(buf, 23),
             format!(
-                " ↑/↓  move   enter  watch   backspace  remove   q  quit{}asqr 0.0.0",
-                " ".repeat(14)
+                " ↑/↓  move   enter  watch   backspace  hide   q  quit{}asqr 0.0.0",
+                " ".repeat(16)
             )
         );
         assert_eq!(look_at(buf, "backspace"), (Color::Reset, Modifier::DIM));
@@ -705,13 +705,13 @@ mod tests {
     }
 
     #[test]
-    fn the_picker_names_backspace_and_asks_before_it_removes() {
+    fn the_picker_names_backspace_and_asks_before_it_hides() {
         let backend = picker_screen(&[KeyCode::Up, KeyCode::Up], None);
         assert_eq!(
             row(backend.buffer(), 23),
             format!(
-                " ↑/↓  move   enter  watch   backspace  remove   q  quit{}asqr 0.0.0",
-                " ".repeat(14)
+                " ↑/↓  move   enter  watch   backspace  hide   q  quit{}asqr 0.0.0",
+                " ".repeat(16)
             )
         );
 
@@ -722,12 +722,12 @@ mod tests {
         );
         let buf = backend.buffer();
 
-        insta::assert_snapshot!("picker_asks_before_it_removes", backend);
+        insta::assert_snapshot!("picker_asks_before_it_hides", backend);
         assert_eq!(
             row(buf, 22).trim_end(),
-            "! remove queue asqr-todo from the lists? Its history stays."
+            "! hide queue asqr-todo? Its history stays."
         );
-        assert!(row(buf, 23).starts_with(" enter/y  remove   any other key  keep"));
+        assert!(row(buf, 23).starts_with(" enter/y  hide   any other key  keep"));
     }
 
     /// The start picker drawn at `width`×`height`.
@@ -804,8 +804,8 @@ mod tests {
         assert_eq!(
             row(buf, 23),
             format!(
-                " ↑/↓  move   enter  watch   backspace  remove   q  quit{}asqr 0.0.0",
-                " ".repeat(14)
+                " ↑/↓  move   enter  watch   backspace  hide   q  quit{}asqr 0.0.0",
+                " ".repeat(16)
             )
         );
         assert_eq!(look_at(buf, "backspace"), (Color::Reset, Modifier::DIM));

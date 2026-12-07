@@ -1419,9 +1419,9 @@ fn used_and_finished(sandbox: &Sandbox, queue: &str) -> asqr::queue::QueueLocati
 }
 
 /// `backspace` on a queue in the switcher asks in the status line, and `y`
-/// takes the queue out of the lists and keeps its history (ADR 108).
+/// hides the queue and keeps its history (ADR 108).
 #[test]
-fn backspace_and_y_in_the_switcher_take_a_queue_out_of_the_lists() {
+fn backspace_and_y_in_the_switcher_hide_a_queue() {
     let sandbox = Sandbox::new();
     let old = used_and_finished(&sandbox, "old");
     let mut tui = Tui::start_with(
@@ -1436,11 +1436,11 @@ fn backspace_and_y_in_the_switcher_take_a_queue_out_of_the_lists() {
     tui.wait_for("◀ this asqr");
     // The rows: default, old, work; the cursor opens on work.
     tui.press("k");
-    tui.wait_for("backspace  remove");
+    tui.wait_for("backspace  hide");
     tui.send("\x7f");
-    tui.wait_for("remove queue old from the lists? Its history stays.");
+    tui.wait_for("hide queue old? Its history stays.");
     tui.press("y");
-    tui.wait_for("removed queue old");
+    tui.wait_for("hid queue old");
     tui.press("q");
     tui.wait_for("Nothing to answer");
     tui.press("q");
@@ -1520,10 +1520,10 @@ fn leaving_an_empty_queue_through_the_switcher_keeps_it_until_a_quit_on_it() {
     assert!(!second.dir().exists(), "the queue asqr quit on is deleted");
 }
 
-/// The start picker removes a queue the same way and stays open on what is
+/// The start picker hides a queue the same way and stays open on what is
 /// left.
 #[test]
-fn backspace_and_y_in_the_picker_take_a_queue_out_of_the_lists() {
+fn backspace_and_y_in_the_picker_hide_a_queue() {
     let sandbox = Sandbox::new();
     let old = used_and_finished(&sandbox, "old");
     used_and_finished(&sandbox, "other");
@@ -1533,9 +1533,9 @@ fn backspace_and_y_in_the_picker_take_a_queue_out_of_the_lists() {
     // The rows: default, old, other; the cursor opens on default.
     tui.press("j");
     tui.send("\x7f");
-    tui.wait_for("remove queue old from the lists?");
+    tui.wait_for("hide queue old?");
     tui.press("y");
-    tui.wait_for("removed queue old");
+    tui.wait_for("hid queue old");
     tui.wait_until_gone("  old ");
     tui.press("q");
 

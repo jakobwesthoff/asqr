@@ -146,9 +146,9 @@ named after the session, so several tmux sessions keep their questions
 apart. `asqr --queue <name>` in a session pins another queue there.
 `asqr queues` lists the queues in use with their waiting and answered
 sessions and the asqr watching each, with that asqr's tmux session.
-`asqr queues remove <name>` takes a queue out of that list and keeps its
+`asqr queues hide <name>` takes a queue out of that list and keeps its
 history; the next session asked into it brings it back, and `asqr queues
---removed` lists the removed ones. `asqr history` lists the
+--hidden` lists the hidden ones. `asqr history` lists the
 finished sessions of a queue, newest first, each with a reference;
 `--all` lists every queue under the data directory, and next to `--queue`
 or `--dir` every finished session of that queue. `asqr replay <ref>`
@@ -157,8 +157,8 @@ opens one of them read-only, with the files it showed. `asqr replay <ref>
 file it showed, and `--extract <dir>` writes them as plain files, images
 included. In asqr, `w`
 switches to another queue without a restart, `backspace` there deletes
-the queue under the cursor where it holds nothing and otherwise takes it
-out of the list, after asking, and the status line counts the sessions
+the queue under the cursor where it holds nothing and otherwise hides
+it, after asking, and the status line counts the sessions
 waiting in queues no asqr watches. asqr also deletes the named queue it
 watches, other than the default queue, when it quits and the queue holds
 nothing. Outside tmux, `asqr` with several queues and none chosen asks

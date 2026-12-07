@@ -235,7 +235,7 @@ mod tests {
     }
 
     /// The named queue `name` as asqr 0.16.0 made it, or as a queue looks
-    /// after `asqr queues remove`: its directories without `active`.
+    /// after `asqr queues hide`: its directories without `active`.
     fn unmarked(root: &Path, name: &str) -> QueueLocation {
         let location = QueueLocation::named(root, name);
         for dir in [location.inbox(), location.outbox(), location.archive()] {

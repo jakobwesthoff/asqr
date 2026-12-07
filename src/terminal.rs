@@ -29,8 +29,8 @@ use asqr::graphics::{LATE_ANSWER_CAP, LATE_ANSWER_QUIET, discard_late_answers};
 use asqr::keep::worker::{KeepWorker, job_panicked, quit_notice};
 use asqr::pairing::{self, Multiplexer, SystemTmux, Tmux, TmuxFailure, TmuxPane};
 use asqr::queue::{
-    DeleteError, QueueLocation, QueueLock, RemoveError, Removed, WaitingQueue, delete_empty_queue,
-    platform_data_dir, remove_queue, waiting_elsewhere,
+    DeleteError, Hidden, HideError, QueueLocation, QueueLock, WaitingQueue, delete_empty_queue,
+    hide_queue, platform_data_dir, waiting_elsewhere,
 };
 use asqr::settings::SettingsStore;
 use asqr::terminal_env::{TerminalEnv, TmuxState};
@@ -38,10 +38,9 @@ use asqr::tui::render::{Glyphs, View, loader_panicked};
 use asqr::tui::{
     Alerts, Clock, Event, EventSource, FirstStartEnd, Held, Host, InboxWatcher, KeepAlive,
     KeyReader, OpenedFiles, ProgressTerminal, QueueChoice, Refusal, SleepClock, Switcher, Taken,
-    alert, ask_first_start, deletion_notice, let_go_on_quit, opener_failure, pick_queue,
-    prepare_switch, progress_sequence, progress_terminal, queue_choice, queue_label,
-    removal_notice, run, spawn_reaped, start_replay, start_with_keeper, take_picked_with_keeper,
-    watch_inbox,
+    alert, ask_first_start, deletion_notice, hiding_notice, let_go_on_quit, opener_failure,
+    pick_queue, prepare_switch, progress_sequence, progress_terminal, queue_choice, queue_label,
+    run, spawn_reaped, start_replay, start_with_keeper, take_picked_with_keeper, watch_inbox,
 };
 use ratatui::crossterm::event::{
     self, DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
@@ -403,8 +402,8 @@ fn run_tui(
                 },
                 // The picker lists named queues, as the start listed them.
                 |target| {
-                    let outcome = remove_queue(target, false);
-                    let notice = removal_notice(&queue_label(target, None), &outcome);
+                    let outcome = hide_queue(target, false);
+                    let notice = hiding_notice(&queue_label(target, None), &outcome);
                     let looked = queue_choice(
                         choice.root.as_deref(),
                         None,
@@ -1203,8 +1202,8 @@ impl Host for TerminalHost {
         delete_empty_queue(target)
     }
 
-    fn remove_queue(&mut self, target: &QueueLocation) -> Result<Removed, RemoveError> {
-        remove_queue(target, false)
+    fn hide_queue(&mut self, target: &QueueLocation) -> Result<Hidden, HideError> {
+        hide_queue(target, false)
     }
 
     fn elsewhere(&mut self) -> Vec<WaitingQueue> {

@@ -260,7 +260,7 @@ impl QueueLocation {
     /// `ask` under the drafts lock, and an asqr that starts on the queue or
     /// switches to it under the queue lock. So a queue is in use from its
     /// first use on, and any use takes back an earlier `asqr queues
-    /// remove` (spec section 5.11).
+    /// hide` (spec section 5.11).
     pub fn create_layout(&self) -> std::io::Result<()> {
         for dir in [self.inbox(), self.outbox(), self.drafts(), self.archive()] {
             std::fs::create_dir_all(dir)?;
@@ -581,7 +581,7 @@ mod tests {
         let scratch = tempfile::tempdir().expect("temp dir");
         let location = QueueLocation::named(scratch.path(), "work");
         location.create_layout().expect("layout");
-        std::fs::remove_file(location.active_marker()).expect("removed from the lists");
+        std::fs::remove_file(location.active_marker()).expect("hidden");
         std::fs::set_permissions(location.dir(), std::fs::Permissions::from_mode(0o500))
             .expect("read-only");
 

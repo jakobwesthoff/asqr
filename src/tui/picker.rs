@@ -23,8 +23,8 @@ use crate::queue::QueueLocation;
 /// Shows `picker` until the person picks a queue that `take` takes, and
 /// gives what `take` made of it, or `None` once the person quits. A queue
 /// `take` refuses, with the notice it gives, leaves the picker open with
-/// the notice in its status line. A queue the person confirms the removal
-/// of goes to `remove`, which says what came of it and gives the queues
+/// the notice in its status line. A queue the person confirms the hiding
+/// of goes to `hide`, which says what came of it and gives the queues
 /// looked at again (spec section 5.11). A queue that held nothing and that
 /// the person confirms the deletion of goes to `delete` the same way
 /// (ADR 114). `version` is asqr's name and version,
@@ -41,7 +41,7 @@ pub fn pick_queue<B: Backend, T>(
     version: &str,
     no_color: bool,
     mut take: impl FnMut(&QueueLocation) -> Result<T, Notice>,
-    mut remove: impl FnMut(&QueueLocation) -> (Notice, QueueChoice),
+    mut hide: impl FnMut(&QueueLocation) -> (Notice, QueueChoice),
     mut delete: impl FnMut(&QueueLocation) -> (Notice, QueueChoice),
 ) -> anyhow::Result<Option<T>>
 where
@@ -70,8 +70,8 @@ where
         match answer {
             SwitcherKey::Stay | SwitcherKey::Close => {}
             SwitcherKey::CannotRemove(why) => notice = Some(not_removed_notice(&why)),
-            SwitcherKey::Remove(target) => {
-                let (said, choice) = remove(&target);
+            SwitcherKey::Hide(target) => {
+                let (said, choice) = hide(&target);
                 picker.refresh(choice);
                 notice = Some(said);
             }
@@ -174,24 +174,24 @@ mod tests {
                     Ok(name)
                 }
             },
-            |target| panic!("these tests remove no queue, not {target:?}"),
+            |target| panic!("these tests hide no queue, not {target:?}"),
             |target| panic!("these tests delete no queue, not {target:?}"),
         );
         let screen = terminal.backend().to_string();
         (picked, asked, screen)
     }
 
-    /// The picker over `events`, with `remove` taking every queue out of
-    /// the list; the queues removed and the screen it left.
-    fn run_removing(events: Vec<Event>) -> (Vec<String>, String) {
-        let (removed, deleted, screen) = run_with(events, &[]);
+    /// The picker over `events`, with `hide` taking every queue out of
+    /// the list; the queues hidden and the screen it left.
+    fn run_hiding(events: Vec<Event>) -> (Vec<String>, String) {
+        let (hidden, deleted, screen) = run_with(events, &[]);
         assert_eq!(deleted, Vec::<String>::new(), "these tests delete no queue");
-        (removed, screen)
+        (hidden, screen)
     }
 
     /// The picker over `events`, where the queues in `empty` hold nothing,
-    /// with `remove` taking a queue out of the list and `delete` deleting
-    /// it; the queues removed, the queues deleted and the screen it left.
+    /// with `hide` taking a queue out of the list and `delete` deleting
+    /// it; the queues hidden, the queues deleted and the screen it left.
     fn run_with(events: Vec<Event>, empty: &[&str]) -> (Vec<String>, Vec<String>, String) {
         let (sender, receiver) = mpsc::channel();
         for event in events {
@@ -199,7 +199,7 @@ mod tests {
         }
         drop(sender);
         let mut terminal = Terminal::new(TestBackend::new(80, 24)).expect("test terminal");
-        let mut removed = Vec::new();
+        let mut hidden = Vec::new();
         let mut deleted = Vec::new();
         let left = std::cell::RefCell::new(vec!["asqr-todos", "default", "work"]);
         let looked = |left: &[&str]| choice_with(left, empty);
@@ -214,9 +214,9 @@ mod tests {
             |target| {
                 let name = target.name().expect("named").to_owned();
                 left.borrow_mut().retain(|listed| *listed != name);
-                removed.push(name.clone());
+                hidden.push(name.clone());
                 (
-                    Notice::naming_queue(Tone::Success, "✔ removed queue ", &name, ""),
+                    Notice::naming_queue(Tone::Success, "✔ hid queue ", &name, ""),
                     looked(&left.borrow()),
                 )
             },
@@ -231,19 +231,19 @@ mod tests {
             },
         )
         .expect("runs");
-        (removed, deleted, terminal.backend().to_string())
+        (hidden, deleted, terminal.backend().to_string())
     }
 
     #[test]
-    fn backspace_and_y_remove_a_queue_and_the_picker_shows_what_is_left() {
-        let (removed, screen) = run_removing(vec![
+    fn backspace_and_y_hide_a_queue_and_the_picker_shows_what_is_left() {
+        let (hidden, screen) = run_hiding(vec![
             key(KeyCode::Down),
             key(KeyCode::Backspace),
             key(KeyCode::Char('y')),
         ]);
 
-        assert_eq!(removed, ["work"]);
-        assert!(screen.contains("✔ removed queue work"), "{screen}");
+        assert_eq!(hidden, ["work"]);
+        assert!(screen.contains("✔ hid queue work"), "{screen}");
         assert!(!screen.contains("  work"), "{screen}");
         assert!(
             screen.contains("❯ default"),
@@ -253,7 +253,7 @@ mod tests {
 
     #[test]
     fn backspace_and_y_delete_an_empty_queue_in_the_picker() {
-        let (removed, deleted, screen) = run_with(
+        let (hidden, deleted, screen) = run_with(
             vec![
                 key(KeyCode::Down),
                 key(KeyCode::Backspace),
@@ -263,30 +263,30 @@ mod tests {
         );
 
         assert_eq!(deleted, ["work"]);
-        assert_eq!(removed, Vec::<String>::new());
+        assert_eq!(hidden, Vec::<String>::new());
         assert!(screen.contains("✔ deleted queue work"), "{screen}");
         assert!(!screen.contains("  work"), "{screen}");
     }
 
     #[test]
-    fn the_picker_asks_before_it_removes() {
-        let (removed, screen) = run_removing(vec![key(KeyCode::Up), key(KeyCode::Backspace)]);
+    fn the_picker_asks_before_it_hides() {
+        let (hidden, screen) = run_hiding(vec![key(KeyCode::Up), key(KeyCode::Backspace)]);
 
-        assert_eq!(removed, Vec::<String>::new());
+        assert_eq!(hidden, Vec::<String>::new());
         assert!(
-            screen.contains("! remove queue asqr-todos from the lists? Its history stays."),
+            screen.contains("! hide queue asqr-todos? Its history stays."),
             "{screen}"
         );
-        assert!(screen.contains("enter/y  remove"), "{screen}");
+        assert!(screen.contains("enter/y  hide"), "{screen}");
     }
 
     #[test]
     fn the_picker_does_not_remove_the_default_queue() {
-        let (removed, screen) = run_removing(vec![key(KeyCode::Backspace)]);
+        let (hidden, screen) = run_hiding(vec![key(KeyCode::Backspace)]);
 
-        assert_eq!(removed, Vec::<String>::new());
+        assert_eq!(hidden, Vec::<String>::new());
         assert!(
-            screen.contains("! the default queue cannot be removed"),
+            screen.contains("! the default queue cannot be hidden"),
             "{screen}"
         );
     }

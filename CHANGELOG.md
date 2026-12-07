@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `asqr queues remove` is `asqr queues hide`, and `asqr queues --removed`
+  is `asqr queues --hidden`; the old forms are unknown commands now. The
+  queue switcher and the start picker say `hide` where they said
+  `remove`, and a session rejected by `asqr queues hide --force` gives
+  the reason `the person hid queue <name> while this session waited in
+  it`.
 - asqr deletes the named queue it watches when it quits and the queue
   holds nothing but its lock files and `active`: no session, result,
   draft or archive entry. A queue made by starting asqr in a tmux session
@@ -19,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `backspace` in the queue switcher and the start picker deletes a queue
   that holds nothing, after the question `delete queue <name>? It holds
   nothing.`; a queue with history is taken out of the lists as before.
-  The key bar names `backspace` on every queue row, `delete` or `remove`,
+  The key bar names `backspace` on every queue row, `delete` or `hide`,
   dim where the switcher refuses it, and a bar too narrow for every hint
   leaves `esc/q  close` (`q  quit` in the picker) out before it.
 - The compaction, which runs when asqr starts watching or switches to a
@@ -40,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session in another month's bundle still needed because that bundle
   lacked the file; `asqr replay` of that session then reported the copy
   missing. A loose copy now stays while any session needs it.
+- A command asqr prints for a queue whose name starts with `-`, such as
+  the `--force` hint of `asqr queues hide` and of the queue switcher,
+  now puts the name after `--` (`asqr queues hide --force -- -x`), so it
+  runs as printed; before, the name was read as a flag.
 
 ## [0.19.0] - 2026-11-20
 

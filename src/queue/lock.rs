@@ -287,7 +287,7 @@ fn try_lock_queue_waiting(
 }
 
 /// Takes the queue lock for the command `purpose`, such as `asqr queues
-/// remove`, trying `attempts` times as [`try_lock_queue_for`] does. The file
+/// hide`, trying `attempts` times as [`try_lock_queue_for`] does. The file
 /// names this process as `pid <pid> on <host>, running <purpose>`, so a TUI
 /// that is refused meanwhile says who holds the queue, and a refusal here
 /// names the holder.
@@ -566,13 +566,13 @@ mod tests {
         let (_scratch, location) = queue();
         location.create_layout().expect("layout");
 
-        let held = lock_queue_for(&location, 1, "asqr queues remove").expect("free");
+        let held = lock_queue_for(&location, 1, "asqr queues hide").expect("free");
 
         let holder = lock_holder(&location).expect("readable").expect("held");
         assert_eq!(
             holder.text,
             format!(
-                "pid {} on {}, running asqr queues remove",
+                "pid {} on {}, running asqr queues hide",
                 std::process::id(),
                 gethostname::gethostname().to_string_lossy()
             )

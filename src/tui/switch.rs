@@ -15,11 +15,12 @@ use super::{
 };
 use super::{Tone, start_with_keeper, watch_inbox};
 use crate::cli::shell_word;
+use crate::format::queue_argument;
 use crate::keep::worker::KeepWorker;
 use crate::pairing::{self, Tmux, TmuxFailure, TmuxPane};
 use crate::queue::{
-    DEFAULT_QUEUE, DeleteError, Holder, LockError, QueueLocation, QueueLock, QueueSummary,
-    RemoveError, Removed, compact_quietly, delete_watched_if_empty, holds_nothing_now, list_queues,
+    DEFAULT_QUEUE, DeleteError, Hidden, HideError, Holder, LockError, QueueLocation, QueueLock,
+    QueueSummary, compact_quietly, delete_watched_if_empty, holds_nothing_now, list_queues,
     lock_queue, summarize,
 };
 use crate::settings::SettingsStore;
@@ -97,7 +98,7 @@ pub fn queue_choice(
 
 /// Whether the queue at `location` holds nothing, as `asqr prune` counts
 /// it. A queue that cannot be read counts as one with data, which
-/// `backspace` only takes out of the lists. The default queue by a name
+/// `backspace` only hides. The default queue by a name
 /// that differs in case, which a filesystem that ignores case lists as a
 /// row of its own, counts as one with data as `default` does: the
 /// deletion refuses it anyway.
@@ -119,7 +120,7 @@ pub struct Held {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
     /// Another process holds its lock: an asqr watching it, or a command
-    /// such as `asqr queues remove`, whose holder text names it.
+    /// such as `asqr queues hide`, whose holder text names it.
     Taken(Holder),
     /// Taking its lock, making its directories or watching its inbox
     /// failed, for the reason given.
@@ -419,18 +420,18 @@ fn switched_notice(new: &str, old: &str, left: usize, pinned: Result<(), TmuxFai
 }
 
 // =========================================================================
-// Deleting a queue and removing it from the lists (spec sections 5.9, 5.11
+// Deleting a queue and hiding it (spec sections 5.9, 5.11
 // and 7.6)
 // =========================================================================
 
 /// The question the status line asks while the switcher or the picker
 /// waits for the person to confirm what `backspace` does to the queue of
-/// `row`: delete it, or take it out of the lists.
+/// `row`: delete it, or hide it.
 pub fn confirm_question(row: &QueueRow) -> Notice {
     if row.deletes() {
         deletion_question(&row.label)
     } else {
-        removal_question(&row.label)
+        hiding_question(&row.label)
     }
 }
 
@@ -440,17 +441,12 @@ pub fn deletion_question(label: &str) -> Notice {
 }
 
 /// The question the status line asks while the switcher or the picker
-/// waits for the person to confirm the removal of the queue `label`.
-pub fn removal_question(label: &str) -> Notice {
-    Notice::naming_queue(
-        Tone::Warning,
-        "remove queue ",
-        label,
-        " from the lists? Its history stays.",
-    )
+/// waits for the person to confirm the hiding of the queue `label`.
+pub fn hiding_question(label: &str) -> Notice {
+    Notice::naming_queue(Tone::Warning, "hide queue ", label, "? Its history stays.")
 }
 
-/// The notice for a queue the switcher does not remove, for `why`.
+/// The notice for a queue the switcher does not delete or hide, for `why`.
 pub fn not_removed_notice(why: &Why) -> Notice {
     match why {
         Why::Watched { label, deletes } => Notice::naming_queue(
@@ -460,19 +456,19 @@ pub fn not_removed_notice(why: &Why) -> Notice {
             if *deletes {
                 " itself; switch to another queue to delete it"
             } else {
-                " itself; switch to another queue to remove it"
+                " itself; switch to another queue to hide it"
             },
         ),
         Why::Dir => Notice::new(
             Tone::Warning,
-            "a queue given by --dir is your own directory; asqr removes only named queues",
+            "a queue given by --dir is your own directory; asqr hides only named queues",
         ),
-        Why::Default => Notice::new(Tone::Warning, "the default queue cannot be removed"),
+        Why::Default => Notice::new(Tone::Warning, "the default queue cannot be hidden"),
         Why::Waiting { label, waiting } => waiting_notice(label, *waiting),
     }
 }
 
-/// Sessions wait in queue `label`: the switcher leaves the removal, which
+/// Sessions wait in queue `label`: the switcher leaves the hiding, which
 /// rejects them, to the command line, where it is deliberate.
 fn waiting_notice(label: &str, waiting: usize) -> Notice {
     let before = match waiting {
@@ -483,24 +479,27 @@ fn waiting_notice(label: &str, waiting: usize) -> Notice {
         Tone::Warning,
         &before,
         label,
-        &format!("; asqr queues remove --force {label} removes it"),
+        &format!(
+            "; asqr queues hide --force {} hides it",
+            queue_argument(label)
+        ),
     )
 }
 
-/// Takes `target` out of the lists for new work through `host`, says what
+/// Hides `target`, takes it out of the lists for new work, through `host`, says what
 /// came of it, and shows the switcher the queues looked at again, the
 /// other-queues line too, as the switcher closing would (ADR 86).
-pub fn remove_from_lists(target: &QueueLocation, app: &mut App, host: &mut impl Host) {
+pub fn hide_from_lists(target: &QueueLocation, app: &mut App, host: &mut impl Host) {
     let label = queue_label(target, host.home());
-    let outcome = host.remove_queue(target);
-    app.removed(&label, &outcome);
+    let outcome = host.hide_queue(target);
+    app.hidden(&label, &outcome);
     app.refresh_queues(host.queues());
     app.set_elsewhere(host.elsewhere());
 }
 
 /// Deletes `target`, a queue that held nothing, through `host`, says what
 /// came of it, and shows the switcher the queues looked at again, as
-/// [`remove_from_lists`] does.
+/// [`hide_from_lists`] does.
 pub fn delete_from_disk(target: &QueueLocation, app: &mut App, host: &mut impl Host) {
     let label = queue_label(target, host.home());
     let outcome = host.delete_queue(target);
@@ -544,32 +543,30 @@ pub fn deletion_notice(label: &str, outcome: &Result<(), DeleteError>) -> Notice
     }
 }
 
-/// The notice for the removal of queue `label` that ended in `outcome`.
-pub fn removal_notice(label: &str, outcome: &Result<Removed, RemoveError>) -> Notice {
+/// The notice for the hiding of queue `label` that ended in `outcome`.
+pub fn hiding_notice(label: &str, outcome: &Result<Hidden, HideError>) -> Notice {
     match outcome {
-        Ok(Removed::Now { .. }) => {
-            Notice::naming_queue(Tone::Success, "✔ removed queue ", label, "")
+        Ok(Hidden::Now { .. }) => Notice::naming_queue(Tone::Success, "✔ hid queue ", label, ""),
+        Ok(Hidden::Already) => {
+            Notice::naming_queue(Tone::Info, "queue ", label, " is hidden already")
         }
-        Ok(Removed::Already) => {
-            Notice::naming_queue(Tone::Info, "queue ", label, " is removed already")
-        }
-        Err(RemoveError::Waiting(waiting)) => waiting_notice(label, *waiting),
+        Err(HideError::Waiting(waiting)) => waiting_notice(label, *waiting),
         // A command names itself in the lock file and lets go of the queue
         // on its own.
-        Err(RemoveError::Held(holder)) if holder.text.contains(", running asqr ") => {
+        Err(HideError::Held(holder)) if holder.text.contains(", running asqr ") => {
             Notice::naming_queue(
                 Tone::Error,
-                "cannot remove queue ",
+                "cannot hide queue ",
                 label,
                 ": it is busy; try again in a moment",
             )
         }
-        Err(RemoveError::Held(_)) => {
+        Err(HideError::Held(_)) => {
             Notice::naming_queue(Tone::Error, "another asqr is watching queue ", label, "")
         }
         Err(error) => Notice::naming_queue(
             Tone::Error,
-            "cannot remove queue ",
+            "cannot hide queue ",
             label,
             &format!(": {error}"),
         ),
@@ -662,7 +659,7 @@ mod tests {
         let _mine = lock_queue(&watched, None).expect("locked");
         queue(root, "work", 0);
         let old = queue(root, "old", 0);
-        std::fs::remove_file(old.active_marker()).expect("removed from the lists");
+        std::fs::remove_file(old.active_marker()).expect("hidden");
         // A queue an asqr that knows no marker asked into.
         let weekly = queue(root, "weekly", 1);
         std::fs::remove_file(weekly.active_marker()).expect("no marker");
@@ -780,8 +777,7 @@ mod tests {
     fn a_queue_a_command_holds_is_busy_not_watched() {
         let scratch = tempfile::tempdir().expect("temp dir");
         let target = queue(scratch.path(), "old", 0);
-        let _removing =
-            crate::queue::lock_queue_for(&target, 1, "asqr queues remove").expect("locked");
+        let _hiding = crate::queue::lock_queue_for(&target, 1, "asqr queues hide").expect("locked");
 
         let refusal = prepare_switch(&target, None, || {}).err().expect("refused");
 
@@ -1167,15 +1163,15 @@ mod tests {
 
         assert_eq!(
             said(Why::Dir),
-            "a queue given by --dir is your own directory; asqr removes only named queues"
+            "a queue given by --dir is your own directory; asqr hides only named queues"
         );
-        assert_eq!(said(Why::Default), "the default queue cannot be removed");
+        assert_eq!(said(Why::Default), "the default queue cannot be hidden");
         assert_eq!(
             said(Why::Waiting {
                 label: "weekly".into(),
                 waiting: 1
             }),
-            "1 session waits in weekly; asqr queues remove --force weekly removes it"
+            "1 session waits in weekly; asqr queues hide --force weekly hides it"
         );
     }
 
@@ -1217,7 +1213,7 @@ mod tests {
         );
         assert_eq!(
             confirm_question(&row(false)).text,
-            "remove queue scratch from the lists? Its history stays."
+            "hide queue scratch? Its history stays."
         );
     }
 
@@ -1324,38 +1320,38 @@ mod tests {
     }
 
     #[test]
-    fn each_end_of_a_removal_has_its_notice() {
+    fn each_end_of_a_hiding_has_its_notice() {
         let holder = |text: &str| crate::queue::Holder {
             text: text.into(),
             tmux: None,
         };
-        let said = |outcome: Result<Removed, RemoveError>| {
-            let notice = removal_notice("weekly", &outcome);
+        let said = |outcome: Result<Hidden, HideError>| {
+            let notice = hiding_notice("weekly", &outcome);
             (notice.tone, notice.text)
         };
 
         assert_eq!(
-            said(Ok(Removed::Already)),
-            (Tone::Info, "queue weekly is removed already".into())
+            said(Ok(Hidden::Already)),
+            (Tone::Info, "queue weekly is hidden already".into())
         );
         assert_eq!(
-            said(Err(RemoveError::Held(holder(
+            said(Err(HideError::Held(holder(
                 "pid 7 on host, running asqr compact"
             )))),
             (
                 Tone::Error,
-                "cannot remove queue weekly: it is busy; try again in a moment".into()
+                "cannot hide queue weekly: it is busy; try again in a moment".into()
             )
         );
         assert_eq!(
-            said(Err(RemoveError::Held(holder("pid 7 on host")))),
+            said(Err(HideError::Held(holder("pid 7 on host")))),
             (Tone::Error, "another asqr is watching queue weekly".into())
         );
         assert_eq!(
-            said(Err(RemoveError::Busy)),
+            said(Err(HideError::Busy)),
             (
                 Tone::Error,
-                "cannot remove queue weekly: the queue is busy".into()
+                "cannot hide queue weekly: the queue is busy".into()
             )
         );
     }

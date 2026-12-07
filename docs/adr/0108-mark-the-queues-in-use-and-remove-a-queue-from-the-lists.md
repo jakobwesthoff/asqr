@@ -16,6 +16,8 @@ the switcher and the start picker list the named queues in use, and
 
 Amended by [114. Delete a named queue that holds nothing when its asqr quits and through backspace](0114-delete-a-named-queue-that-holds-nothing-when-its-asqr-quits-and-through-backspace.md)
 
+Amended by [116. Group the queue and history commands by what they act on](0116-group-the-queue-and-history-commands-by-what-they-act-on.md)
+
 ## Context
 
 - asqr makes a named queue on its first use: `--queue <name>`, a tmux

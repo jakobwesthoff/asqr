@@ -12,7 +12,7 @@ Raised with the user in asqr on 2026-12-07 (session
 `01M98JZKNHRSBA7P7BT1MK1TH7`). The goal of cleaning up queues is shorter
 lists: the switcher, the start picker and `asqr queues` show 18 queues on
 the user's machine, many not used for weeks. A queue leaves the lists only
-through `asqr queues remove` or `backspace` in the switcher (ADR 0108).
+through `asqr queues hide` or `backspace` in the switcher (ADR 0108).
 The user put both questions below off and wants them kept open.
 
 ## Context
@@ -45,7 +45,7 @@ The user put both questions below off and wants them kept open.
   --all` shows the rest. Recommended in the session.
 - The TUI deletes `active` of queues idle for 30 days when it starts,
   like the compaction.
-- Only a command, `asqr queues remove --idle 30d`, a dry run unless
+- Only a command, `asqr queues hide --idle 30d`, a dry run unless
   `--yes`.
 
 ## Decisions

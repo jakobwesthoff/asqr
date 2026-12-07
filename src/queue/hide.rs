@@ -2,10 +2,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Taking a named queue out of the lists for new work (spec section 5.11,
-//! ADR 108). A queue is in use while it carries the `active` marker, which
-//! every use writes; removing deletes the marker and nothing else, so the
-//! finished sessions stay for `asqr history` and `asqr replay`.
+//! Hiding a named queue: taking it out of the lists for new work (spec
+//! section 5.11, ADR 108, ADR 116). A queue is in use while it carries the
+//! `active` marker, which every use writes; hiding deletes the marker and
+//! nothing else, so the finished sessions stay for `asqr history` and
+//! `asqr replay`.
 
 use std::io;
 
@@ -21,9 +22,9 @@ use crate::format::{
     Answer, SessionResult, now_rfc3339, parse_session, rejected_answers, validate,
 };
 
-/// How a removal ended.
+/// How a hiding ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Removed {
+pub enum Hidden {
     /// The queue is out of the lists now. With `--force`, the sessions that
     /// waited in it are in `rejected`.
     Now { rejected: Vec<Rejection> },
@@ -45,7 +46,7 @@ pub struct Rejection {
 /// How a waiting session ended under `--force`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ended {
-    /// Rejected, with the removal as its reason.
+    /// Rejected, with the hiding as its reason.
     Cancelled,
     /// Its result was in the outbox already; recovery's last steps ran.
     Completed,
@@ -55,8 +56,8 @@ pub enum Ended {
 }
 
 #[derive(Debug, Error)]
-pub enum RemoveError {
-    #[error("the default queue cannot be removed")]
+pub enum HideError {
+    #[error("the default queue cannot be hidden")]
     Default,
 
     #[error("no such queue")]
@@ -100,14 +101,14 @@ pub enum RemoveError {
     Io(#[from] io::Error),
 }
 
-/// What the lock file says while a removal holds the queue lock.
-pub const REMOVAL_PURPOSE: &str = "asqr queues remove";
+/// What the lock file says while a hiding holds the queue lock.
+pub const HIDING_PURPOSE: &str = "asqr queues hide";
 
 /// Takes the named queue at `location` out of the lists for new work. With
 /// `force`, the sessions waiting in it are rejected first; without it, a
 /// queue in which a session waits is refused.
-pub fn remove_queue(location: &QueueLocation, force: bool) -> Result<Removed, RemoveError> {
-    remove_queue_with(
+pub fn hide_queue(location: &QueueLocation, force: bool) -> Result<Hidden, HideError> {
+    hide_queue_with(
         location,
         force,
         Gate {
@@ -117,65 +118,65 @@ pub fn remove_queue(location: &QueueLocation, force: bool) -> Result<Removed, Re
     )
 }
 
-/// [`remove_queue`] with the drafts lock taken and observed through
+/// [`hide_queue`] with the drafts lock taken and observed through
 /// `gate`. `Step::Checked` comes once after the look at the inbox, and with
 /// `force` once more for each session after the look at its result.
-pub fn remove_queue_with(
+pub fn hide_queue_with(
     location: &QueueLocation,
     force: bool,
     gate: Gate<'_>,
-) -> Result<Removed, RemoveError> {
+) -> Result<Hidden, HideError> {
     let Some((name, root)) = location.name().zip(location.root()) else {
         // Only named queues are in the lists; a `--dir` queue is the
         // person's own directory.
-        return Err(RemoveError::NotThere);
+        return Err(HideError::NotThere);
     };
     // The name as given, before anything else: `same_queue` and every open
     // follow a link, and a link's name must never stand for the queue it
     // leads to, the default queue included.
     match std::fs::symlink_metadata(location.dir()) {
-        Ok(metadata) if metadata.is_symlink() => return Err(RemoveError::Link),
+        Ok(metadata) if metadata.is_symlink() => return Err(HideError::Link),
         Ok(metadata) if metadata.is_dir() => {}
         // The default queue is listed before its first use, when it has no
         // directory yet.
-        _ if location.is_default() => return Err(RemoveError::Default),
-        Ok(_) => return Err(RemoveError::NotThere),
+        _ if location.is_default() => return Err(HideError::Default),
+        Ok(_) => return Err(HideError::NotThere),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Err(RemoveError::NotThere);
+            return Err(HideError::NotThere);
         }
         Err(error) => return Err(error.into()),
     }
     if location.is_default() || location.same_queue(&QueueLocation::named(root, DEFAULT_QUEUE)) {
-        return Err(RemoveError::Default);
+        return Err(HideError::Default);
     }
 
     // Both locks are held from the look at the inbox to the deletion of the
     // marker, so an `ask` (drafts lock) or an asqr that starts on the queue
     // (queue lock) comes either before the look and is seen, or after the
     // deletion and writes the marker again. Taking a lock makes the queue's
-    // directory where `prune` or a quitting asqr removed it in between; it
-    // then holds nothing and is answered as removed already.
-    let _queue = match lock_queue_for(location, LOCK_ATTEMPTS, REMOVAL_PURPOSE) {
+    // directory where `prune` or a quitting asqr deleted it in between; it
+    // then holds nothing and is answered as hidden already.
+    let _queue = match lock_queue_for(location, LOCK_ATTEMPTS, HIDING_PURPOSE) {
         Ok(lock) => lock,
-        Err(LockError::Held(holder)) => return Err(RemoveError::Held(holder)),
+        Err(LockError::Held(holder)) => return Err(HideError::Held(holder)),
         Err(LockError::Io(error)) => return Err(error.into()),
     };
     let Gate { attempts, mut step } = gate;
     let _drafts = match lock_drafts(location, attempts) {
         Ok(lock) => lock,
-        Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Err(RemoveError::Busy),
+        Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Err(HideError::Busy),
         Err(error) => return Err(error.into()),
     };
     let waiting = scan_inbox(location)?.sessions;
     step(Step::Checked);
     if !waiting.is_empty() && !force {
-        return Err(RemoveError::Waiting(waiting.len()));
+        return Err(HideError::Waiting(waiting.len()));
     }
     if waiting.is_empty() && !location.active_marker().exists() {
-        return Ok(Removed::Already);
+        return Ok(Hidden::Already);
     }
 
-    let reason = format!("the person removed queue {name} while this session waited in it");
+    let reason = format!("the person hid queue {name} while this session waited in it");
     let mut rejected = Vec::new();
     for session in &waiting {
         // A failure after the rejected result was written leaves that
@@ -190,7 +191,7 @@ pub fn remove_queue_with(
             // It left the inbox since the look; whoever took it decides.
             Ok(None) => {}
             Err(error) => {
-                return Err(RemoveError::Stopped {
+                return Err(HideError::Stopped {
                     id: session.id.clone(),
                     error,
                     rejected,
@@ -203,7 +204,7 @@ pub fn remove_queue_with(
     // carries them for their record and their names.
     match std::fs::remove_file(location.active_marker()) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
-            return Err(RemoveError::Unmarked { error, rejected });
+            return Err(HideError::Unmarked { error, rejected });
         }
         _ => {}
     }
@@ -211,12 +212,12 @@ pub fn remove_queue_with(
         queue = name,
         forced = force,
         rejected = rejected.len(),
-        "removed the queue from the lists"
+        "hid the queue"
     );
-    Ok(Removed::Now { rejected })
+    Ok(Hidden::Now { rejected })
 }
 
-/// Ends the waiting session `waiting` for a removal with `--force`, under
+/// Ends the waiting session `waiting` for a hiding with `--force`, under
 /// the drafts lock the caller holds: as recovery does where the outbox holds
 /// a result under its id, otherwise as rejected with `reason`. `None` when
 /// the file left the inbox meanwhile.
@@ -265,7 +266,7 @@ fn reject_waiting(
             archived: archived.map(|path| ArchivedSession { path, bytes }),
         })),
         // A result landed after the look, from a writer that takes no lock:
-        // it is the result of an earlier session to this removal, as to
+        // it is the result of an earlier session to this hiding, as to
         // recovery, and stays with the draft.
         Err(FinishError::Conflict(_)) => {
             archive_session(location, &waiting.path, &waiting.id)?;

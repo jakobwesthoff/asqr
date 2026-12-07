@@ -46,9 +46,9 @@ pub struct QueueRow {
 }
 
 impl QueueRow {
-    /// Whether `backspace` deletes the queue rather than take it out of the
-    /// lists: a named queue other than `default` that held nothing. The
-    /// switcher may still refuse it (see [`Why`]).
+    /// Whether `backspace` deletes the queue rather than hides it: a named
+    /// queue other than `default` that held nothing. The switcher may still
+    /// refuse it (see [`Why`]).
     pub fn deletes(&self) -> bool {
         self.empty && self.location.name().is_some() && !self.location.is_default()
     }
@@ -92,8 +92,8 @@ pub enum SwitcherKey {
     TooLong,
     /// `backspace` asked to remove a queue the switcher does not remove.
     CannotRemove(Why),
-    /// The person confirmed: take this queue out of the lists.
-    Remove(QueueLocation),
+    /// The person confirmed: hide this queue.
+    Hide(QueueLocation),
     /// The person confirmed: delete this queue, which held nothing.
     Delete(QueueLocation),
 }
@@ -101,8 +101,7 @@ pub enum SwitcherKey {
 /// What `backspace` does on the queue row under the cursor, for the key bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Backspace {
-    /// It deletes the queue where it held nothing, and removes it from the
-    /// lists otherwise.
+    /// It deletes the queue where it held nothing, and hides it otherwise.
     pub deletes: bool,
     /// The switcher refuses the queue, and `backspace` says why.
     pub refused: bool,
@@ -113,7 +112,7 @@ pub struct Backspace {
 pub enum Why {
     /// This asqr watches it, named by its label. `deletes` says whether
     /// `backspace` would delete the queue, which held nothing, instead of
-    /// removing it.
+    /// hiding it.
     Watched { label: String, deletes: bool },
     /// A queue this run was given by `--dir`.
     Dir,
@@ -256,7 +255,7 @@ impl Switcher {
                     if row.deletes() {
                         SwitcherKey::Delete(row.location.clone())
                     } else {
-                        SwitcherKey::Remove(row.location.clone())
+                        SwitcherKey::Hide(row.location.clone())
                     }
                 }
                 _ => SwitcherKey::Stay,
@@ -295,9 +294,9 @@ impl Switcher {
         }
     }
 
-    /// `backspace` on a queue's row: asks before it deletes or removes the
+    /// `backspace` on a queue's row: asks before it deletes or hides the
     /// queue, or says why it does not (spec section 7.6). A queue where
-    /// sessions wait is removed only by `asqr queues remove --force`,
+    /// sessions wait is hidden only by `asqr queues hide --force`,
     /// deliberately on the command line.
     fn ask_to_remove(&mut self) -> SwitcherKey {
         let Some(row) = self.choice.rows.get(self.cursor) else {
@@ -704,10 +703,10 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // Removing a queue
+    // Dismissing a queue
     // -----------------------------------------------------------------
 
-    /// The switcher with its cursor on `work`, a queue it may remove.
+    /// The switcher with its cursor on `work`, a queue it may hide.
     fn on_work() -> Switcher {
         let mut switcher = switcher();
         switcher.handle(key(KeyCode::Down));
@@ -717,7 +716,7 @@ mod tests {
     }
 
     #[test]
-    fn backspace_on_a_free_queue_asks_before_it_removes() {
+    fn backspace_on_a_free_queue_asks_before_it_hides() {
         let mut switcher = on_work();
 
         assert_eq!(switcher.handle(key(KeyCode::Backspace)), SwitcherKey::Stay);
@@ -729,14 +728,14 @@ mod tests {
     }
 
     #[test]
-    fn enter_or_y_removes_the_queue_asked_about() {
+    fn enter_or_y_hides_the_queue_asked_about() {
         for confirm in [key(KeyCode::Enter), char('y')] {
             let mut switcher = on_work();
             switcher.handle(key(KeyCode::Backspace));
 
             assert_eq!(
                 switcher.handle(confirm),
-                SwitcherKey::Remove(named("work")),
+                SwitcherKey::Hide(named("work")),
                 "{confirm:?}"
             );
             assert_eq!(switcher.confirming(), None);

@@ -4,7 +4,7 @@
 
 //! `asqr queues` (spec section 6.5): the named queues in use, or those
 //! taken out of the lists, what each holds and which asqr watches it, with
-//! the tmux session that asqr runs in. `asqr queues remove` takes a queue
+//! the tmux session that asqr runs in. `asqr queues hide` takes a queue
 //! out of the lists (spec section 5.11).
 
 use std::path::Path;
@@ -12,12 +12,12 @@ use std::path::Path;
 use serde_json::json;
 
 use super::Exit;
-use crate::format::is_valid_session_id;
+use crate::format::{is_valid_session_id, queue_argument};
 use crate::keep::apply::record_without_copies;
 use crate::pairing::{self, Tmux};
 use crate::queue::{
-    Ended, LocationError, QueueLocation, QueueSummary, Rejection, RemoveError, Removed,
-    bundled_results, list_queues, remove_queue,
+    Ended, Hidden, HideError, LocationError, QueueLocation, QueueSummary, Rejection,
+    bundled_results, hide_queue, list_queues,
 };
 
 /// The results of a queue: the ones in its outbox and the ones in its
@@ -29,9 +29,9 @@ fn answered_total(summary: &QueueSummary) -> usize {
     summary.answered + bundled
 }
 
-/// Lists the queues in use, or with `removed` the named queues that are
+/// Lists the queues in use, or with `hidden` the named queues that are
 /// not.
-pub(super) fn run(root: Option<&Path>, tmux: &dyn Tmux, json: bool, removed: bool) -> Exit {
+pub(super) fn run(root: Option<&Path>, tmux: &dyn Tmux, json: bool, hidden: bool) -> Exit {
     let Some(root) = root else {
         eprintln!("{NO_ROOT}");
         return Exit::Failure;
@@ -39,7 +39,7 @@ pub(super) fn run(root: Option<&Path>, tmux: &dyn Tmux, json: bool, removed: boo
     let summaries: Vec<QueueSummary> = match list_queues(root) {
         Ok(summaries) => summaries
             .into_iter()
-            .filter(|summary| summary.in_use() != removed)
+            .filter(|summary| summary.in_use() != hidden)
             .collect(),
         Err(error) => {
             eprintln!("error: cannot read the queues: {error}");
@@ -98,9 +98,9 @@ pub(super) fn run(root: Option<&Path>, tmux: &dyn Tmux, json: bool, removed: boo
 
 const NO_ROOT: &str = "error: no platform data directory found, so there are no named queues";
 
-/// `asqr queues remove <name> [--force]`: takes the queue `name` out of the
+/// `asqr queues hide <name> [--force]`: takes the queue `name` out of the
 /// lists for new work and says what it did (spec section 5.11).
-pub(super) fn run_remove(root: Option<&Path>, tmux: &dyn Tmux, name: &str, force: bool) -> Exit {
+pub(super) fn run_hide(root: Option<&Path>, tmux: &dyn Tmux, name: &str, force: bool) -> Exit {
     if !is_valid_session_id(name) {
         eprintln!(
             "error: {}",
@@ -114,13 +114,13 @@ pub(super) fn run_remove(root: Option<&Path>, tmux: &dyn Tmux, name: &str, force
     };
     let location = QueueLocation::named(root, &spelled(root, name));
     let shown = location.name().expect("a named queue").to_owned();
-    let outcome = remove_queue(&location, force);
+    let outcome = hide_queue(&location, force);
     // The locks are let go of by now, so the files a rejected session showed
     // can be read for its record without holding up the queue.
     let (rejected, said) = match &outcome {
-        Ok(Removed::Now { rejected }) => (rejected.as_slice(), Said::ByTheOutput),
-        Err(RemoveError::Stopped { rejected, .. }) => (rejected.as_slice(), Said::BeforeStopping),
-        Err(RemoveError::Unmarked { rejected, .. }) => (rejected.as_slice(), Said::OneByOne),
+        Ok(Hidden::Now { rejected }) => (rejected.as_slice(), Said::ByTheOutput),
+        Err(HideError::Stopped { rejected, .. }) => (rejected.as_slice(), Said::BeforeStopping),
+        Err(HideError::Unmarked { rejected, .. }) => (rejected.as_slice(), Said::OneByOne),
         _ => (&[][..], Said::ByTheOutput),
     };
     for rejection in rejected {
@@ -130,11 +130,11 @@ pub(super) fn run_remove(root: Option<&Path>, tmux: &dyn Tmux, name: &str, force
         }
     }
     match outcome {
-        Ok(Removed::Already) => {
-            println!("queue {shown} is removed already");
+        Ok(Hidden::Already) => {
+            println!("queue {shown} is hidden already");
             Exit::Success
         }
-        Ok(Removed::Now { rejected }) => {
+        Ok(Hidden::Now { rejected }) => {
             let cancelled = rejected
                 .iter()
                 .filter(|rejection| rejection.how == Ended::Cancelled)
@@ -144,9 +144,7 @@ pub(super) fn run_remove(root: Option<&Path>, tmux: &dyn Tmux, name: &str, force
                 1 => " and rejected its 1 waiting session".to_owned(),
                 n => format!(" and rejected its {n} waiting sessions"),
             };
-            println!(
-                "removed queue {shown} from the lists{and_rejected}; its finished sessions stay in asqr history"
-            );
+            println!("hid queue {shown}{and_rejected}; its finished sessions stay in asqr history");
             Exit::Success
         }
         Err(error) => {
@@ -161,7 +159,7 @@ pub(super) fn run_remove(root: Option<&Path>, tmux: &dyn Tmux, name: &str, force
 /// `work`. Only names equal to `name` ignoring ASCII case count, since a
 /// symbolic link under another name leads to the same directory and must
 /// not stand for it. A name that is itself a link stays as given, so the
-/// removal refuses it: where the filesystem keeps case apart, a link
+/// hiding refuses it: where the filesystem keeps case apart, a link
 /// `Work` next to `work` leads to `work` too.
 fn spelled(root: &Path, name: &str) -> String {
     let given = QueueLocation::named(root, name);
@@ -184,10 +182,10 @@ fn spelled(root: &Path, name: &str) -> String {
 enum Said {
     /// The output line counts them.
     ByTheOutput,
-    /// The removal stopped at a later session; each is named before the
+    /// The hiding stopped at a later session; each is named before the
     /// error.
     BeforeStopping,
-    /// The removal failed after them; each is named before the error.
+    /// The hiding failed after them; each is named before the error.
     OneByOne,
 }
 
@@ -211,21 +209,21 @@ fn how_it_ended(rejection: &Rejection, said: Said) -> Option<String> {
     }
 }
 
-/// The error line for `error`, a refused removal of queue `name`.
-fn refusal(error: &RemoveError, name: &str, root: &Path, tmux: &dyn Tmux) -> String {
+/// The error line for `error`, a refused hiding of queue `name`.
+fn refusal(error: &HideError, name: &str, root: &Path, tmux: &dyn Tmux) -> String {
     match error {
-        RemoveError::Default => "the default queue cannot be removed".to_owned(),
-        RemoveError::NotThere => format!("no queue {name} under {}", root.display()),
-        RemoveError::Link => {
-            format!("queue {name} is a symbolic link; asqr removes only queue directories")
+        HideError::Default => "the default queue cannot be hidden".to_owned(),
+        HideError::NotThere => format!("no queue {name} under {}", root.display()),
+        HideError::Link => {
+            format!("queue {name} is a symbolic link; asqr hides only queue directories")
         }
         // A command names itself in the lock file and lets go of the queue
         // on its own, so there is no asqr to switch or quit.
-        RemoveError::Held(holder) if holder.text.contains(", running asqr ") => format!(
-            "cannot remove queue {name}: it is busy ({}); try again in a moment",
+        HideError::Held(holder) if holder.text.contains(", running asqr ") => format!(
+            "cannot hide queue {name}: it is busy ({}); try again in a moment",
             holder.text
         ),
-        RemoveError::Held(holder) => {
+        HideError::Held(holder) => {
             let sessions = pairing::sessions_of_watchers([holder], tmux);
             let watcher = match sessions.of(holder) {
                 Some(session) => format!("{}, tmux session {session}", holder.text),
@@ -235,17 +233,18 @@ fn refusal(error: &RemoveError, name: &str, root: &Path, tmux: &dyn Tmux) -> Str
                 "queue {name} is watched by {watcher}; switch that asqr to another queue or quit it first"
             )
         }
-        RemoveError::Busy => format!("cannot remove queue {name}: the queue is busy"),
-        RemoveError::Waiting(waiting) => {
+        HideError::Busy => format!("cannot hide queue {name}: the queue is busy"),
+        HideError::Waiting(waiting) => {
             let sessions = match waiting {
                 1 => "1 session waits".to_owned(),
                 n => format!("{n} sessions wait"),
             };
+            let argument = queue_argument(name);
             format!(
-                "{sessions} in queue {name}; `asqr queues remove --force {name}` removes it anyway and rejects them"
+                "{sessions} in queue {name}; `asqr queues hide --force {argument}` hides it anyway and rejects them"
             )
         }
-        RemoveError::Stopped {
+        HideError::Stopped {
             id,
             error,
             result_written,
@@ -260,13 +259,13 @@ fn refusal(error: &RemoveError, name: &str, root: &Path, tmux: &dyn Tmux) -> Str
                 "cannot reject session {id} of queue {name}: {error}{written}; queue {name} stays in the lists"
             )
         }
-        RemoveError::Unmarked { error, rejected } if rejected.is_empty() => {
+        HideError::Unmarked { error, rejected } if rejected.is_empty() => {
             format!("cannot take queue {name} out of the lists: {error}")
         }
-        RemoveError::Unmarked { error, .. } => format!(
+        HideError::Unmarked { error, .. } => format!(
             "cannot take queue {name} out of the lists: {error}; its waiting sessions are rejected, queue {name} stays in the lists"
         ),
-        RemoveError::Io(error) => format!("cannot remove queue {name}: {error}"),
+        HideError::Io(error) => format!("cannot hide queue {name}: {error}"),
     }
 }
 
@@ -282,8 +281,8 @@ mod tests {
         "options": [{"id": "a", "label": "A"}]}]}"#;
 
     #[test]
-    fn without_a_data_directory_there_is_no_queue_to_remove() {
-        assert_eq!(run_remove(None, &Unasked, "work", false), Exit::Failure);
+    fn without_a_data_directory_there_is_no_queue_to_hide() {
+        assert_eq!(run_hide(None, &Unasked, "work", false), Exit::Failure);
     }
 
     #[test]
@@ -304,7 +303,7 @@ mod tests {
 
         assert_eq!(spelled(root.path(), "Work"), "Work");
         assert_eq!(
-            run_remove(Some(root.path()), &Unasked, "Work", false),
+            run_hide(Some(root.path()), &Unasked, "Work", false),
             Exit::Failure
         );
         assert!(work.active_marker().is_file());
@@ -319,7 +318,7 @@ mod tests {
         }
 
         assert_eq!(
-            run_remove(Some(root.path()), &Unasked, "work", true),
+            run_hide(Some(root.path()), &Unasked, "work", true),
             Exit::Success
         );
         assert!(!work.active_marker().exists());
@@ -362,29 +361,29 @@ mod tests {
     #[test]
     fn each_refusal_says_what_to_do() {
         let root = std::path::Path::new("/data/asqr");
-        let refused = |error: RemoveError| refusal(&error, "work", root, &Unasked);
+        let refused = |error: HideError| refusal(&error, "work", root, &Unasked);
 
         assert_eq!(
-            refused(RemoveError::Link),
-            "queue work is a symbolic link; asqr removes only queue directories"
+            refused(HideError::Link),
+            "queue work is a symbolic link; asqr hides only queue directories"
         );
         assert_eq!(
-            refused(RemoveError::Held(crate::queue::Holder {
+            refused(HideError::Held(crate::queue::Holder {
                 text: "pid 7 on imperius.local".into(),
                 tmux: None,
             })),
             "queue work is watched by pid 7 on imperius.local; switch that asqr to another queue or quit it first"
         );
         assert_eq!(
-            refused(RemoveError::Busy),
-            "cannot remove queue work: the queue is busy"
+            refused(HideError::Busy),
+            "cannot hide queue work: the queue is busy"
         );
         assert_eq!(
-            refused(RemoveError::Waiting(1)),
-            "1 session waits in queue work; `asqr queues remove --force work` removes it anyway and rejects them"
+            refused(HideError::Waiting(1)),
+            "1 session waits in queue work; `asqr queues hide --force work` hides it anyway and rejects them"
         );
         assert_eq!(
-            refused(RemoveError::Stopped {
+            refused(HideError::Stopped {
                 id: "b".into(),
                 error: io::Error::from(io::ErrorKind::PermissionDenied),
                 rejected: vec![],
@@ -393,7 +392,7 @@ mod tests {
             "cannot reject session b of queue work: permission denied; queue work stays in the lists"
         );
         assert_eq!(
-            refused(RemoveError::Stopped {
+            refused(HideError::Stopped {
                 id: "b".into(),
                 error: io::Error::from(io::ErrorKind::PermissionDenied),
                 rejected: vec![],
@@ -402,17 +401,17 @@ mod tests {
             "cannot reject session b of queue work: permission denied; its rejected result is in the outbox; queue work stays in the lists"
         );
         assert_eq!(
-            refused(RemoveError::Unmarked {
+            refused(HideError::Unmarked {
                 error: io::Error::from(io::ErrorKind::PermissionDenied),
                 rejected: vec![],
             }),
             "cannot take queue work out of the lists: permission denied"
         );
         assert_eq!(
-            refused(RemoveError::Io(io::Error::from(
+            refused(HideError::Io(io::Error::from(
                 io::ErrorKind::PermissionDenied
             ))),
-            "cannot remove queue work: permission denied"
+            "cannot hide queue work: permission denied"
         );
     }
 }

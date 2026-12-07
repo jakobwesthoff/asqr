@@ -149,7 +149,7 @@ fn a_watcher_outside_tmux_is_named_by_its_process() {
 }
 
 // =========================================================================
-// asqr queues remove
+// asqr queues hide
 // =========================================================================
 
 const SESSION: &str = r#"{"asqr": 2, "questions": [{"id": "q", "text": "?", "kind": "single",
@@ -180,11 +180,11 @@ fn used(sandbox: &Sandbox, name: &str) -> QueueLocation {
     QueueLocation::named(&sandbox.data_dir(), name)
 }
 
-/// `asqr queues remove <args>` in `sandbox`, which must succeed.
-fn removed(sandbox: &Sandbox, name: &str) {
+/// `asqr queues hide <args>` in `sandbox`, which must succeed.
+fn hidden(sandbox: &Sandbox, name: &str) {
     sandbox
         .asqr()
-        .args(["queues", "remove", name])
+        .args(["queues", "hide", name])
         .assert()
         .success();
 }
@@ -201,23 +201,23 @@ fn listed(sandbox: &Sandbox, args: &[&str]) -> Vec<String> {
 }
 
 #[test]
-fn remove_takes_a_queue_out_of_the_list_and_history_keeps_it() {
+fn hide_takes_a_queue_out_of_the_list_and_history_keeps_it() {
     let sandbox = Sandbox::new();
     used(&sandbox, "old");
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "old"])
+        .args(["queues", "hide", "old"])
         .output()
         .expect("runs");
 
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert_eq!(
         stdout(&output),
-        "removed queue old from the lists; its finished sessions stay in asqr history\n"
+        "hid queue old; its finished sessions stay in asqr history\n"
     );
     assert_eq!(listed(&sandbox, &["queues"]), ["default"]);
-    assert_eq!(listed(&sandbox, &["queues", "--removed"]), ["old"]);
+    assert_eq!(listed(&sandbox, &["queues", "--hidden"]), ["old"]);
     let history = sandbox
         .asqr()
         .args(["history", "--all"])
@@ -226,22 +226,70 @@ fn remove_takes_a_queue_out_of_the_list_and_history_keeps_it() {
     assert!(stdout(&history).contains("queue: old"), "{history:?}");
 }
 
+/// The old name of the hiding command, and its listing flag, are unknown
+/// to asqr like any other command or flag (ADR 116).
 #[test]
-fn remove_refuses_a_queue_in_which_sessions_wait_and_names_force() {
+fn the_old_hiding_forms_are_unknown() {
+    let sandbox = Sandbox::new();
+    used(&sandbox, "old");
+
+    for args in [vec!["queues", "remove", "old"], vec!["queues", "--removed"]] {
+        let output = sandbox.asqr().args(&args).output().expect("runs");
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
+        assert!(
+            !stderr(&output).contains("hide"),
+            "no text of ours names the new command: {output:?}"
+        );
+    }
+    assert_eq!(listed(&sandbox, &["queues"]), ["default", "old"]);
+}
+
+#[test]
+fn hide_names_force_for_a_queue_that_starts_with_a_dash() {
+    let sandbox = Sandbox::new();
+    let file = sandbox.file("dash-session.json", SESSION);
+    sandbox
+        .asqr()
+        .args(["--queue=-x", "ask"])
+        .arg(&file)
+        .assert()
+        .success();
+
+    let refused = sandbox
+        .asqr()
+        .args(["queues", "hide", "--", "-x"])
+        .output()
+        .expect("runs");
+
+    assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+    let message = stderr(&refused);
+    assert!(
+        message.contains("`asqr queues hide --force -- -x` hides it anyway"),
+        "{message}"
+    );
+    sandbox
+        .asqr()
+        .args(["queues", "hide", "--force", "--", "-x"])
+        .assert()
+        .success();
+}
+
+#[test]
+fn hide_refuses_a_queue_in_which_sessions_wait_and_names_force() {
     let sandbox = Sandbox::new();
     asked(&sandbox, "weekly");
     asked(&sandbox, "weekly");
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "weekly"])
+        .args(["queues", "hide", "weekly"])
         .output()
         .expect("runs");
 
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
         stderr(&output),
-        "error: 2 sessions wait in queue weekly; `asqr queues remove --force weekly` removes it anyway and rejects them\n"
+        "error: 2 sessions wait in queue weekly; `asqr queues hide --force weekly` hides it anyway and rejects them\n"
     );
     assert!(listed(&sandbox, &["queues"]).contains(&"weekly".to_owned()));
 }
@@ -304,7 +352,7 @@ fn a_force_that_stops_names_and_records_what_it_rejected_before() {
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "--force", "work"])
+        .args(["queues", "hide", "--force", "work"])
         .output()
         .expect("runs");
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o600))
@@ -327,12 +375,12 @@ fn a_force_whose_marker_stays_names_and_records_what_it_rejected() {
     let sandbox = Sandbox::new();
     let id = asked_showing(&sandbox, "work");
     let work = QueueLocation::named(&sandbox.data_dir(), "work");
-    // A refused removal leaves the queue's lock file, so the removal below
+    // A refused hiding leaves the queue's lock file, so the hiding below
     // opens both lock files that exist and needs to write into the queue's
     // directory only to delete the marker.
     sandbox
         .asqr()
-        .args(["queues", "remove", "work"])
+        .args(["queues", "hide", "work"])
         .assert()
         .code(1);
     std::fs::set_permissions(work.dir(), std::fs::Permissions::from_mode(0o500))
@@ -340,7 +388,7 @@ fn a_force_whose_marker_stays_names_and_records_what_it_rejected() {
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "--force", "work"])
+        .args(["queues", "hide", "--force", "work"])
         .output()
         .expect("runs");
     std::fs::set_permissions(work.dir(), std::fs::Permissions::from_mode(0o755))
@@ -359,7 +407,7 @@ fn a_force_whose_marker_stays_names_and_records_what_it_rejected() {
 }
 
 #[test]
-fn remove_force_rejects_the_waiting_session_and_wait_reads_why() {
+fn hide_force_rejects_the_waiting_session_and_wait_reads_why() {
     let sandbox = Sandbox::new();
     let shown = sandbox.file("shown.txt", "shown\n");
     let file = sandbox.file(
@@ -382,14 +430,14 @@ fn remove_force_rejects_the_waiting_session_and_wait_reads_why() {
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "--force", "weekly"])
+        .args(["queues", "hide", "--force", "weekly"])
         .output()
         .expect("runs");
 
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert_eq!(
         stdout(&output),
-        "removed queue weekly from the lists and rejected its 1 waiting session; its finished sessions stay in asqr history\n"
+        "hid queue weekly and rejected its 1 waiting session; its finished sessions stay in asqr history\n"
     );
     let wait = sandbox
         .asqr()
@@ -400,7 +448,7 @@ fn remove_force_rejects_the_waiting_session_and_wait_reads_why() {
     let result: serde_json::Value = serde_json::from_str(&stdout(&wait)).expect("JSON");
     assert_eq!(
         result["reason"],
-        "the person removed queue weekly while this session waited in it"
+        "the person hid queue weekly while this session waited in it"
     );
     let archived = std::fs::read_dir(QueueLocation::named(&sandbox.data_dir(), "weekly").archive())
         .expect("archive")
@@ -416,7 +464,7 @@ fn remove_force_rejects_the_waiting_session_and_wait_reads_why() {
 }
 
 #[test]
-fn remove_refuses_a_watched_queue_naming_its_tmux_session() {
+fn hide_refuses_a_watched_queue_naming_its_tmux_session() {
     let sandbox = Sandbox::new();
     let work = used(&sandbox, "work");
     let pane = TmuxPane {
@@ -428,7 +476,7 @@ fn remove_refuses_a_watched_queue_naming_its_tmux_session() {
     let output = sandbox
         .asqr()
         .env("PATH", stand_in_tmux(&sandbox))
-        .args(["queues", "remove", "work"])
+        .args(["queues", "hide", "work"])
         .output()
         .expect("runs");
 
@@ -444,7 +492,7 @@ fn remove_refuses_a_watched_queue_naming_its_tmux_session() {
 }
 
 #[test]
-fn remove_of_a_queue_a_command_holds_says_it_is_busy() {
+fn hide_of_a_queue_a_command_holds_says_it_is_busy() {
     let sandbox = Sandbox::new();
     let work = used(&sandbox, "work");
     let _compacting =
@@ -452,7 +500,7 @@ fn remove_of_a_queue_a_command_holds_says_it_is_busy() {
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "work"])
+        .args(["queues", "hide", "work"])
         .output()
         .expect("runs");
 
@@ -460,7 +508,7 @@ fn remove_of_a_queue_a_command_holds_says_it_is_busy() {
     assert_eq!(
         stderr(&output),
         format!(
-            "error: cannot remove queue work: it is busy (pid {} on {}, running asqr compact); try again in a moment\n",
+            "error: cannot hide queue work: it is busy (pid {} on {}, running asqr compact); try again in a moment\n",
             std::process::id(),
             gethostname::gethostname().to_string_lossy()
         )
@@ -468,12 +516,12 @@ fn remove_of_a_queue_a_command_holds_says_it_is_busy() {
 }
 
 #[test]
-fn remove_of_a_queue_that_is_not_there_fails() {
+fn hide_of_a_queue_that_is_not_there_fails() {
     let sandbox = Sandbox::new();
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "ghost"])
+        .args(["queues", "hide", "ghost"])
         .output()
         .expect("runs");
 
@@ -488,12 +536,12 @@ fn remove_of_a_queue_that_is_not_there_fails() {
 }
 
 #[test]
-fn remove_with_no_queue_name_is_a_usage_error() {
+fn hide_with_no_queue_name_is_a_usage_error() {
     let sandbox = Sandbox::new();
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "my work"])
+        .args(["queues", "hide", "my work"])
         .output()
         .expect("runs");
 
@@ -505,41 +553,41 @@ fn remove_with_no_queue_name_is_a_usage_error() {
 }
 
 #[test]
-fn remove_refuses_the_default_queue() {
+fn hide_refuses_the_default_queue() {
     let sandbox = Sandbox::new();
     used(&sandbox, "default");
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "default"])
+        .args(["queues", "hide", "default"])
         .output()
         .expect("runs");
 
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
         stderr(&output),
-        "error: the default queue cannot be removed\n"
+        "error: the default queue cannot be hidden\n"
     );
 }
 
 #[test]
-fn remove_of_a_removed_queue_says_so() {
+fn hide_of_a_hidden_queue_says_so() {
     let sandbox = Sandbox::new();
     used(&sandbox, "old");
-    removed(&sandbox, "old");
+    hidden(&sandbox, "old");
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "old"])
+        .args(["queues", "hide", "old"])
         .output()
         .expect("runs");
 
     assert_eq!(output.status.code(), Some(0));
-    assert_eq!(stdout(&output), "queue old is removed already\n");
+    assert_eq!(stdout(&output), "queue old is hidden already\n");
 }
 
 #[test]
-fn remove_says_the_name_as_the_directory_spells_it() {
+fn hide_says_the_name_as_the_directory_spells_it() {
     let sandbox = Sandbox::new();
     used(&sandbox, "work");
     // On a filesystem that keeps case apart, `Work` is no queue.
@@ -549,14 +597,14 @@ fn remove_says_the_name_as_the_directory_spells_it() {
 
     let output = sandbox
         .asqr()
-        .args(["queues", "remove", "Work"])
+        .args(["queues", "hide", "Work"])
         .output()
         .expect("runs");
 
     if ignores_case {
         assert_eq!(
             stdout(&output),
-            "removed queue work from the lists; its finished sessions stay in asqr history\n"
+            "hid queue work; its finished sessions stay in asqr history\n"
         );
     } else {
         assert_eq!(output.status.code(), Some(1), "{output:?}");
@@ -564,10 +612,10 @@ fn remove_says_the_name_as_the_directory_spells_it() {
 }
 
 #[test]
-fn ask_into_a_removed_queue_lists_it_again() {
+fn ask_into_a_hidden_queue_lists_it_again() {
     let sandbox = Sandbox::new();
     used(&sandbox, "old");
-    removed(&sandbox, "old");
+    hidden(&sandbox, "old");
     let id = asked(&sandbox, "old");
     sandbox
         .asqr()
@@ -594,30 +642,40 @@ fn a_queue_from_before_the_update_is_listed_only_while_a_session_waits() {
 }
 
 #[test]
-fn json_or_removed_with_remove_is_a_usage_error() {
+fn json_or_hidden_with_hide_is_a_usage_error() {
     let sandbox = Sandbox::new();
     used(&sandbox, "old");
 
     for args in [
-        ["queues", "--json", "remove", "old"],
-        ["queues", "--removed", "remove", "old"],
-        ["queues", "remove", "old", "--json"],
+        ["queues", "--json", "hide", "old"],
+        ["queues", "--hidden", "hide", "old"],
     ] {
         let output = sandbox.asqr().args(args).output().expect("runs");
         assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
+        assert_eq!(
+            stderr(&output),
+            "error: --json and --hidden only apply to listing the queues\n",
+            "{args:?}"
+        );
     }
+    let output = sandbox
+        .asqr()
+        .args(["queues", "hide", "old", "--json"])
+        .output()
+        .expect("runs");
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
     assert_eq!(listed(&sandbox, &["queues"]), ["default", "old"]);
 }
 
 #[test]
-fn queue_and_dir_choose_nothing_for_remove() {
+fn queue_and_dir_choose_nothing_for_hide() {
     let sandbox = Sandbox::new();
     used(&sandbox, "old");
     used(&sandbox, "other");
 
     for args in [
-        vec!["queues", "--queue", "other", "remove", "old"],
-        vec!["--queue", "other", "queues", "remove", "other"],
+        vec!["queues", "--queue", "other", "hide", "old"],
+        vec!["--queue", "other", "queues", "hide", "other"],
     ] {
         let output = sandbox.asqr().args(&args).output().expect("runs");
         assert_eq!(output.status.code(), Some(0), "{args:?}: {output:?}");
@@ -627,23 +685,23 @@ fn queue_and_dir_choose_nothing_for_remove() {
         .asqr()
         .args(["queues", "--dir"])
         .arg(&dir)
-        .args(["remove", "old"])
+        .args(["hide", "old"])
         .output()
         .expect("runs");
     assert_eq!(output.status.code(), Some(0), "{output:?}");
-    assert_eq!(stdout(&output), "queue old is removed already\n");
+    assert_eq!(stdout(&output), "queue old is hidden already\n");
     assert_eq!(listed(&sandbox, &["queues"]), ["default"]);
 }
 
 #[test]
-fn queues_removed_json_lists_the_removed_queues() {
+fn queues_hidden_json_lists_the_hidden_queues() {
     let sandbox = Sandbox::new();
     used(&sandbox, "old");
-    removed(&sandbox, "old");
+    hidden(&sandbox, "old");
 
     let output = sandbox
         .asqr()
-        .args(["queues", "--removed", "--json"])
+        .args(["queues", "--hidden", "--json"])
         .output()
         .expect("runs");
 
