@@ -192,6 +192,21 @@ fn the_listing_walks_every_depth_and_counts_unknown_names_as_other() {
 }
 
 #[test]
+fn the_listing_counts_only_json_files_as_results_and_drafts() {
+    let root = root();
+    let old = used(root.path(), "old");
+    fs::write(old.outbox().join("done.json"), "{}").expect("result");
+    fs::write(old.outbox().join("done.json.tmp"), "{").expect("temp result");
+    fs::write(old.drafts().join("later.json"), "{}").expect("draft");
+    fs::write(old.drafts().join("later.json.tmp"), "{").expect("temp draft");
+
+    let held = contents(delete_queue(&old, false, false).expect("lists"));
+
+    assert_eq!(held.results, ["done"]);
+    assert_eq!((held.drafts, held.other_files), (1, 2));
+}
+
+#[test]
 fn a_link_inside_the_queue_goes_and_its_target_stays() {
     let root = root();
     let outside = root.path().join("outside");
@@ -682,6 +697,21 @@ fn sweep_without_remove_lists_every_leftover_with_its_size() {
         assert_eq!(found.recent, found.path == young);
     }
     assert!(old.exists() && young.exists());
+}
+
+#[test]
+fn a_leftover_counts_the_bytes_of_its_files_and_none_of_its_links() {
+    let root = root();
+    let now = SystemTime::now();
+    let outside = root.path().join("outside.bin");
+    fs::write(&outside, vec![0u8; 4096]).expect("outside file");
+    let found = leftover(root.path(), "x", now);
+    std::os::unix::fs::symlink(&outside, found.join("archive/linked")).expect("link");
+
+    let swept = sweep_leftovers(root.path(), false, now).expect("lists");
+
+    assert_eq!(swept.len(), 1);
+    assert_eq!(swept[0].bytes, 5, "the link adds nothing");
 }
 
 #[test]
