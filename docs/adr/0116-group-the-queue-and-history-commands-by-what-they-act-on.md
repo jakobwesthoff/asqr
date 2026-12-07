@@ -19,7 +19,8 @@ Amends [96. Bundle finished sessions and results per month in a zip](0096-bundle
 
 Amends [97. Delete only through prune --older-than with long units, after a dry run](0097-delete-only-through-prune-older-than-with-long-units-after-a-dry-run.md):
 `asqr prune --older-than` is `asqr history prune --older-than` and no
-longer deletes empty queues
+longer deletes empty queues; `asqr queues delete` deletes a queue with
+all its history, after the same dry run
 
 Amends [101. Replay finished sessions through asqr history and asqr replay](0101-replay-finished-sessions-through-history-and-replay.md):
 `asqr prune --session <ref>` is `asqr history delete <ref>`
@@ -65,6 +66,32 @@ and the queue switcher and the start picker say `hide`
   deletes the named queues that hold nothing, by the rules `prune` had:
   both locks without waiting, a queue where either is taken skipped, a
   dry run unless `--yes`.
+- `asqr queues delete <name>` deletes a named queue's whole directory:
+  its sessions, results, drafts, month bundles and kept files. The name
+  is an argument and the only way to choose the queue; `--queue`,
+  `--dir`, `ASQR_QUEUE`, `ASQR_DIR` and the tmux session never do.
+  Without `--yes` it lists what the queue holds, the results in the
+  outbox apart, as asqr cannot tell whether an agent fetched them, and
+  deletes nothing.
+- It refuses a queue another asqr watches, a queue a command holds and a
+  queue directory that is a symbolic link. The default queue may be
+  deleted; its next use makes it again. A queue in which sessions wait
+  is refused unless `--force`, which rejects them first with the reason
+  `the person deleted queue <name> while this session waited in it`. It
+  takes both locks as `asqr queues hide` does and holds them from its
+  look at the inbox until the queue has left its path. After rejecting,
+  it keeps the queue for one second, so a `wait` polling at that moment
+  reads the rejected result and ends with 10; a `wait` that starts after
+  the deletion finds no session and ends with 13.
+- The queue leaves its path in one step: its directory is renamed to a
+  name starting with `.` under `queues/`, which no list shows, and
+  deleted there after the locks are let go of. So no command sees a
+  queue half deleted, and an `ask` or a start that comes meanwhile makes
+  a new, empty queue at the path. A directory of that kind left by a
+  deletion that was interrupted is deleted by the next `asqr queues
+  delete --yes` once it is an hour old, and its dry run lists it.
+- The default queue before its first use, which `asqr queues` lists, has
+  nothing to delete, and `asqr queues delete default` says so.
 - A queue name that starts with `-` follows `--` in a command asqr
   prints, as clap reads such a word as a flag.
 - The old forms, `asqr queues remove`, `asqr queues --removed`, `asqr

@@ -76,7 +76,8 @@ of the lists
   start makes the queue again.
 - A queue with history stays on disk where it is. asqr deletes no
   finished session, result, draft or bundle on its own; `asqr history
-  prune` and `asqr history delete` stay the ways to delete those.
+  prune` and `asqr history delete` stay the ways to delete those, and
+  `asqr queues delete` deletes a queue with all of them.
 - No command changes with this decision.
 
 Rejected: deleting an empty queue when the switcher leaves it; moving a

@@ -294,12 +294,28 @@ enum QueuesAction {
         force: bool,
     },
 
-    /// List, and with --yes delete, every named queue that nobody watches
-    /// and that holds nothing.
+    /// List, and with --yes delete, a named queue with all its history:
+    /// sessions, results, drafts, month bundles and kept files. Or, with
+    /// --empty, every named queue that nobody watches and that holds
+    /// nothing.
     Delete {
-        /// Every named queue that holds nothing.
-        #[arg(long, required = true)]
+        /// The queue's name; --queue, --dir and the tmux session never
+        /// choose it.
+        #[arg(
+            value_name = "NAME",
+            required_unless_present = "empty",
+            conflicts_with = "empty"
+        )]
+        name: Option<String>,
+
+        /// Every named queue that holds nothing, instead of one queue.
+        #[arg(long)]
         empty: bool,
+
+        /// Also delete a queue in which sessions wait, rejecting them
+        /// first.
+        #[arg(long, conflicts_with = "empty")]
+        force: bool,
 
         /// Delete; without it, only list what would be deleted.
         #[arg(long)]
@@ -727,7 +743,19 @@ fn dispatch_with(
             ..
         } => queues::run_hide(root.as_deref(), tmux, &name, force),
         Command::Queues {
-            action: Some(QueuesAction::Delete { yes, .. }),
+            action:
+                Some(QueuesAction::Delete {
+                    name: Some(name),
+                    force,
+                    yes,
+                    ..
+                }),
+            ..
+        } => queues::run_delete(root.as_deref(), tmux, &name, force, yes),
+        Command::Queues {
+            action: Some(QueuesAction::Delete {
+                name: None, yes, ..
+            }),
             ..
         } => queues::run_delete_empty(root.as_deref(), yes),
         Command::Skill { part, install } => skill::run(part.as_deref(), install.as_deref()),

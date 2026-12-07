@@ -40,8 +40,8 @@ longer stays until `prune` ages it out
 
 - A kept file that no session shows is no data any session can replay. A
   file a session shows stays, whatever its size, and finished sessions
-  are still deleted only by `asqr history prune` and `asqr history
-  delete`.
+  are still deleted only by `asqr history prune`, `asqr history delete`
+  and `asqr queues delete`.
 - At the end of the compaction, one sweep removes every loose kept file
   that no session needs. A loose session needs a file it names; a
   session in a month bundle needs it unless that bundle holds a copy

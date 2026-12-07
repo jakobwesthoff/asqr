@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `asqr queues delete <name>` deletes a named queue with all its history:
+  sessions, results, drafts, month bundles and kept files. Without
+  `--yes` it lists what the queue holds, the results in the outbox apart,
+  and deletes nothing. It refuses a queue another asqr watches and a
+  queue in which sessions wait; `--force` rejects those sessions first,
+  and a `wait` running at that moment ends with 10.
+
 ### Changed
 
 - `asqr compact` is `asqr history compact`, `asqr prune --older-than` is

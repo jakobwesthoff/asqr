@@ -148,8 +148,10 @@ apart. `asqr --queue <name>` in a session pins another queue there.
 sessions and the asqr watching each, with that asqr's tmux session.
 `asqr queues hide <name>` takes a queue out of that list and keeps its
 history; the next session asked into it brings it back, and `asqr queues
---hidden` lists the hidden ones. `asqr queues delete --empty` lists
-the queues that hold nothing and, with `--yes`, deletes them. `asqr
+--hidden` lists the hidden ones. `asqr queues delete <name>`
+lists what a queue holds and, with `--yes`, deletes it with all its
+history; `asqr queues delete --empty` does it for every queue that holds
+nothing. `asqr
 history` lists the
 finished sessions of a queue, newest first, each with a reference;
 `--all` lists every queue under the data directory, and next to `--queue`

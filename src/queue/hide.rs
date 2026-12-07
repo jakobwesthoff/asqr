@@ -173,29 +173,19 @@ pub fn hide_queue_with(
     }
 
     let reason = format!("the person hid queue {name} while this session waited in it");
-    let mut rejected = Vec::new();
-    for session in &waiting {
-        // A failure after the rejected result was written leaves that
-        // result in the outbox, which the error says.
-        let mut result_written = false;
-        let mut watched = |done: Step| {
-            result_written |= done == Step::ResultWritten;
-            step(done);
-        };
-        match reject_waiting(location, session, &reason, &mut watched) {
-            Ok(Some(rejection)) => rejected.push(rejection),
-            // It left the inbox since the look; whoever took it decides.
-            Ok(None) => {}
-            Err(error) => {
-                return Err(HideError::Stopped {
-                    id: session.id.clone(),
-                    error,
-                    rejected,
-                    result_written,
-                });
-            }
-        }
-    }
+    let rejected = reject_all(location, &waiting, &reason, &mut step).map_err(
+        |Stopped {
+             id,
+             error,
+             rejected,
+             result_written,
+         }| HideError::Stopped {
+            id,
+            error,
+            rejected,
+            result_written,
+        },
+    )?;
     // The sessions rejected so far stay rejected either way, so the error
     // carries them for their record and their names.
     match std::fs::remove_file(location.active_marker()) {
@@ -211,6 +201,51 @@ pub fn hide_queue_with(
         "hid the queue"
     );
     Ok(Hidden::Now { rejected })
+}
+
+/// A rejection that stopped at session `id`: the sessions in `rejected`
+/// ended before it, and where `result_written`, the rejected result of `id`
+/// is in the outbox already and the next step failed.
+#[derive(Debug)]
+pub struct Stopped {
+    pub id: String,
+    pub error: io::Error,
+    pub rejected: Vec<Rejection>,
+    pub result_written: bool,
+}
+
+/// Ends every session in `waiting` with `reason`, as `--force` does, under
+/// the drafts lock the caller holds (spec section 5.11).
+pub(super) fn reject_all(
+    location: &QueueLocation,
+    waiting: &[Waiting],
+    reason: &str,
+    step: &mut dyn FnMut(Step),
+) -> Result<Vec<Rejection>, Stopped> {
+    let mut rejected = Vec::new();
+    for session in waiting {
+        // A failure after the rejected result was written leaves that
+        // result in the outbox, which the error says.
+        let mut result_written = false;
+        let mut watched = |done: Step| {
+            result_written |= done == Step::ResultWritten;
+            step(done);
+        };
+        match reject_waiting(location, session, reason, &mut watched) {
+            Ok(Some(rejection)) => rejected.push(rejection),
+            // It left the inbox since the look; whoever took it decides.
+            Ok(None) => {}
+            Err(error) => {
+                return Err(Stopped {
+                    id: session.id.clone(),
+                    error,
+                    rejected,
+                    result_written,
+                });
+            }
+        }
+    }
+    Ok(rejected)
 }
 
 /// Ends the waiting session `waiting` for a hiding with `--force`, under
