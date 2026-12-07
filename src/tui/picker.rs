@@ -25,12 +25,15 @@ use crate::queue::QueueLocation;
 /// `take` refuses, with the notice it gives, leaves the picker open with
 /// the notice in its status line. A queue the person confirms the removal
 /// of goes to `remove`, which says what came of it and gives the queues
-/// looked at again (spec section 5.11). `version` is asqr's name and version,
+/// looked at again (spec section 5.11). A queue that held nothing and that
+/// the person confirms the deletion of goes to `delete` the same way
+/// (ADR 114). `version` is asqr's name and version,
 /// which the key bar names. The picker draws without colours when
 /// `no_color` is set.
 ///
 /// The picker reads `events`, the run loop's channel, so a signal that
 /// quits asqr quits the picker too.
+#[allow(clippy::too_many_arguments)]
 pub fn pick_queue<B: Backend, T>(
     terminal: &mut Terminal<B>,
     mut picker: Switcher,
@@ -39,6 +42,7 @@ pub fn pick_queue<B: Backend, T>(
     no_color: bool,
     mut take: impl FnMut(&QueueLocation) -> Result<T, Notice>,
     mut remove: impl FnMut(&QueueLocation) -> (Notice, QueueChoice),
+    mut delete: impl FnMut(&QueueLocation) -> (Notice, QueueChoice),
 ) -> anyhow::Result<Option<T>>
 where
     B::Error: Send + Sync + 'static,
@@ -71,6 +75,11 @@ where
                 picker.refresh(choice);
                 notice = Some(said);
             }
+            SwitcherKey::Delete(target) => {
+                let (said, choice) = delete(&target);
+                picker.refresh(choice);
+                notice = Some(said);
+            }
             SwitcherKey::Quit => return Ok(None),
             SwitcherKey::Refused => notice = Some(Notice::new(Tone::Warning, REFUSED_NAME)),
             SwitcherKey::TooLong => notice = Some(Notice::new(Tone::Warning, TOO_LONG_NAME)),
@@ -100,12 +109,24 @@ mod tests {
             agent_dir: None,
             waiting: 0,
             watched: false,
+            empty: false,
         }
     }
 
     fn choice(names: &[&str]) -> QueueChoice {
+        choice_with(names, &[])
+    }
+
+    /// The queues `names`, those of them in `empty` holding nothing.
+    fn choice_with(names: &[&str], empty: &[&str]) -> QueueChoice {
         QueueChoice {
-            rows: names.iter().map(|name| row(name)).collect(),
+            rows: names
+                .iter()
+                .map(|name| QueueRow {
+                    empty: empty.contains(name),
+                    ..row(name)
+                })
+                .collect(),
             taken: Vec::new(),
             root: Some(PathBuf::from("/data/asqr")),
             place: Place::Outside,
@@ -154,6 +175,7 @@ mod tests {
                 }
             },
             |target| panic!("these tests remove no queue, not {target:?}"),
+            |target| panic!("these tests delete no queue, not {target:?}"),
         );
         let screen = terminal.backend().to_string();
         (picked, asked, screen)
@@ -162,6 +184,15 @@ mod tests {
     /// The picker over `events`, with `remove` taking every queue out of
     /// the list; the queues removed and the screen it left.
     fn run_removing(events: Vec<Event>) -> (Vec<String>, String) {
+        let (removed, deleted, screen) = run_with(events, &[]);
+        assert_eq!(deleted, Vec::<String>::new(), "these tests delete no queue");
+        (removed, screen)
+    }
+
+    /// The picker over `events`, where the queues in `empty` hold nothing,
+    /// with `remove` taking a queue out of the list and `delete` deleting
+    /// it; the queues removed, the queues deleted and the screen it left.
+    fn run_with(events: Vec<Event>, empty: &[&str]) -> (Vec<String>, Vec<String>, String) {
         let (sender, receiver) = mpsc::channel();
         for event in events {
             sender.send(event).expect("sent");
@@ -169,26 +200,38 @@ mod tests {
         drop(sender);
         let mut terminal = Terminal::new(TestBackend::new(80, 24)).expect("test terminal");
         let mut removed = Vec::new();
-        let mut left = vec!["asqr-todos", "default", "work"];
+        let mut deleted = Vec::new();
+        let left = std::cell::RefCell::new(vec!["asqr-todos", "default", "work"]);
+        let looked = |left: &[&str]| choice_with(left, empty);
+        let first = looked(&left.borrow());
         pick_queue(
             &mut terminal,
-            Switcher::picker(choice(&left)),
+            Switcher::picker(first),
             &receiver,
             "asqr 0.0.0",
             false,
             |_| Ok(()),
             |target| {
                 let name = target.name().expect("named").to_owned();
-                left.retain(|listed| *listed != name);
+                left.borrow_mut().retain(|listed| *listed != name);
                 removed.push(name.clone());
                 (
                     Notice::naming_queue(Tone::Success, "✔ removed queue ", &name, ""),
-                    choice(&left),
+                    looked(&left.borrow()),
+                )
+            },
+            |target| {
+                let name = target.name().expect("named").to_owned();
+                left.borrow_mut().retain(|listed| *listed != name);
+                deleted.push(name.clone());
+                (
+                    Notice::naming_queue(Tone::Success, "✔ deleted queue ", &name, ""),
+                    looked(&left.borrow()),
                 )
             },
         )
         .expect("runs");
-        (removed, terminal.backend().to_string())
+        (removed, deleted, terminal.backend().to_string())
     }
 
     #[test]
@@ -206,6 +249,23 @@ mod tests {
             screen.contains("❯ default"),
             "the cursor on the row above: {screen}"
         );
+    }
+
+    #[test]
+    fn backspace_and_y_delete_an_empty_queue_in_the_picker() {
+        let (removed, deleted, screen) = run_with(
+            vec![
+                key(KeyCode::Down),
+                key(KeyCode::Backspace),
+                key(KeyCode::Char('y')),
+            ],
+            &["work"],
+        );
+
+        assert_eq!(deleted, ["work"]);
+        assert_eq!(removed, Vec::<String>::new());
+        assert!(screen.contains("✔ deleted queue work"), "{screen}");
+        assert!(!screen.contains("  work"), "{screen}");
     }
 
     #[test]

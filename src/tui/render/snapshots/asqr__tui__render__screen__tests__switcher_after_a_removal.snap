@@ -25,4 +25,4 @@ expression: backend
 "                                                                                "
 "                                                                                "
 "✔ removed queue asqr-todo                                                       "
-" ↑/↓  move   enter  switch   esc/q  close                                       "
+" ↑/↓  move   enter  switch   backspace  remove   esc/q  close                   "

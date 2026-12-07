@@ -21,6 +21,9 @@ The user put both questions below off and wants them kept open.
   made and never touched again (spec 5.11).
 - History, results and kept files stay in every option; nothing here
   deletes data.
+- An empty named queue is deleted when the asqr watching it quits and on
+  `backspace` in the switcher (ADR 114); this todo covers the queues with
+  history.
 
 ## Options
 
@@ -50,7 +53,3 @@ The user put both questions below off and wants them kept open.
 - 2026-12-07, user: the lists are what the cleanup should fix, not disk
   space or the directories.
 - 2026-12-07, user: both questions above stay open for later.
-
-## Relations
-
-- Relates to: [Delete empty named queues when their asqr quits and through backspace in the switcher](01M98KT8T9K28CXTC4011R9WPC-delete-empty-named-queues-when-their-asqr-quits-and-through-backspace.md), the other half of shorter queue lists

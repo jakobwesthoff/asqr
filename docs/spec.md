@@ -1048,10 +1048,12 @@ takes an exclusive advisory lock on it (flock on Unix).
   and `asqr queues remove` (section 5.11) hold it for their work and
   write `pid <pid> on <host>, running asqr compact` or `..., running asqr
   queues remove` into the file; `prune` holds it for the few file
-  operations of removing an empty queue and writes nothing. `ask` and
-  `status` only test it for a moment to see whether an asqr is watching.
-  A starting TUI tries for those 200 ms, so such a test never makes it
-  refuse to start.
+  operations of removing an empty queue and writes nothing; the queue
+  switcher and the start picker hold it to delete an empty queue
+  (section 7.6) and write `..., running asqr to delete an empty queue`.
+  `ask` and `status` only test it for a moment to see whether an asqr is
+  watching. A starting TUI, and the switcher's deletion, try for those
+  200 ms, so such a test never makes them refuse.
 
 The drafts lock, `<queue>/drafts.lock`, is a second exclusive advisory
 lock, apart from the instance lock (ADR 63). The TUI and the commands
@@ -1081,9 +1083,10 @@ leaves the session to its next run. The file stays after use, like
 from before the drafts lock does not take it.
 
 Both locks follow their path (ADR 85). `flock` locks the open file, and
-`asqr prune` and an asqr that quits on an empty queue remove the lock
-files of a queue they remove while they hold both locks (section 5.9). A
-process that took a lock checks that the file it holds is still the one the path names, by device and inode;
+`asqr prune`, an asqr that quits on an empty queue and the switcher's
+deletion remove the lock files of a queue they remove while they hold
+both locks (section 5.9). A process that took a lock checks that the
+file it holds is still the one the path names, by device and inode;
 when the path names another file or none, it lets go, opens the path
 again, creating the queue's directory, and tries at once. So a process
 that waited on a removed file never holds a lock nobody else can see.
@@ -1354,8 +1357,9 @@ makes the exit code 1.
   `--queue` or `--dir`. Without `--yes`, a queue counts as empty if
   removing the files listed for the chosen queue would leave it empty, so
   the list is what `--yes` removes. The asqr that quits on a named queue
-  (section 7.1) deletes a queue that holds nothing by the same test and
-  in the same order, and never the default queue, a queue given by
+  (section 7.1) and `backspace` in the queue switcher and the start
+  picker (section 7.6) delete a queue that holds nothing by the same test
+  and in the same order, and never the default queue, a queue given by
   `--dir` or a queue directory that is a symbolic link.
 
 ### 5.10 Withdrawing a session
@@ -1514,9 +1518,10 @@ locks comes back as a directory that holds only its lock files, is
 answered as removed already, and is listed by `asqr queues --removed`
 until the next `prune` or a quitting asqr removes it.
 
-The queue switcher and the start picker remove a queue on `backspace`
-after a question (section 7.6), as `asqr queues remove` without `--force`
-does; they never remove a queue in which sessions wait.
+The queue switcher and the start picker take a queue out of the lists
+on `backspace` after a question (section 7.6), as `asqr queues remove`
+without `--force` does, and delete a queue that holds nothing instead
+(section 5.9); they never remove a queue in which sessions wait.
 
 A tmux session's pin of a removed queue stays (section 7.1); the next
 `ask` or start there writes `active`.
@@ -2074,8 +2079,9 @@ Outside tmux, with no queue chosen by a flag or a variable, and with a
 queue in use (section 5.11) besides `default` under the data directory
 that no other asqr watches, asqr shows the start picker (ADR 86), after the first-start
 screen where that shows, before it takes a lock. It is the queue switcher's frame of section 7.6 under a title
-line that reads `asqr`, without `◀ this asqr`, with the key bar `↑/↓
-move   enter  watch   q  quit` and asqr's version at its right end. The
+line that reads `asqr`, without `◀ this asqr`, with the key bar of the
+switcher's queue rows, `enter  watch` and `q  quit` in place of `enter
+switch` and `esc/q  close`, and asqr's version at its right end. The
 cursor starts on `default` where no other asqr watches it, else on the
 first queue it may watch, else on the new-queue row. The footer follows
 the cursor as outside tmux in the switcher. `enter` takes the queue
@@ -2087,11 +2093,12 @@ and so do SIGTERM, SIGINT and SIGHUP; on the new-queue row `q` types,
 and `esc` stops typing there and does nothing elsewhere. While the
 new-queue row has the keys, the key bar is the switcher's typing bar,
 `enter  create   esc  stop typing`, with the version at its right end.
-`backspace` removes the queue under the cursor from the lists as in the
-switcher (section 7.6), with the same question, keys and notices; the key
-bar then reads `↑/↓  move   enter  watch   backspace  remove   q  quit`.
-The picker stays open on the queues left, the cursor where the switcher
-puts it.
+`backspace` deletes the queue under the cursor where it holds nothing,
+or removes it from the lists, as in the switcher (section 7.6), with the
+same questions, keys and notices; the key bar reads `↑/↓  move   enter
+watch   backspace  remove   q  quit`, with `delete` for a queue that
+holds nothing. The picker stays open on the queues left, the cursor
+where the switcher puts it.
 
 The first time `asqr` or `asqr watch` starts with no settings file (section
 5.2), it shows the first-start screen (ADR 106), with the terminal set up
@@ -2172,8 +2179,9 @@ or read the queue. The default queue, also by a name that differs in
 case where the filesystem ignores case, a queue given by `--dir` or
 `ASQR_DIR` and a queue directory that is a symbolic link are never
 deleted. A queue left through the queue switcher (section 7.6) stays
-until an asqr quits while watching it. The tmux session's pin stays, and
-the next `ask` or start there makes the queue again.
+until an asqr quits while watching it, or `backspace` deletes it. The tmux
+session's pin stays, and the next `ask` or start there makes the queue
+again.
 
 asqr asks the terminal for bracketed paste (section 7.7) and for focus
 reports (section 8.8). It turns both off again when it quits or panics,
@@ -2332,12 +2340,17 @@ has context (section 7.4, ADRs 30 and 31):
   for one session); `w  queues` stays.
 - The key bar shows the keys that work where the cursor is; they change
   inside a field. Each key is bold in the primary colour and its
-  description dim, without a fill. Hints that do not fit its width are
+  description dim, without a fill. A key that only says why it does
+  nothing where the cursor is, as `backspace` on some rows of the queue
+  switcher (section 7.6), is dim like its description. Hints that do not
+  fit its width are
   left out whole, never cut: first `ctrl-u/ctrl-d`, then `backspace`,
   then `n`, then `tab`, then `←`/`→`, then the others from the right.
   On the picked option's row of a `single` it names `backspace  clear`
   after `n  note`. `?` and `q` stay
-  longest, as the help lists every key (ADR 31, ADR 58). On the empty
+  longest, as the help lists every key (ADR 31, ADR 58). The queue
+  switcher and the start picker leave out their way out, `esc/q  close`
+  or `q  quit`, first and `backspace` after it (section 7.6, ADR 114). On the empty
   queue its right end shows asqr's version in the space the hints leave
   (section 7.5, ADR 59).
 
@@ -2726,26 +2739,36 @@ Overlays and dialogs:
   - `↑`/`↓` and `k`/`j` move, `enter` switches to the queue under the
     cursor and closes, on the watched queue it only closes. `esc`, `q`
     and `w` close, `ctrl-c` quits. The key bar reads `↑/↓  move   enter
-    switch   esc/q  close`.
-  - `backspace` on a queue's row takes the queue out of the lists for new
-    work (section 5.11, ADR 108), after a question. The status line asks
-    `! remove queue <name> from the lists? Its history stays.`, in the
-    warning colour and before any other notice, and the key bar reads
-    `enter/y  remove   any other key  keep`. `enter` or `y` removes the
-    queue; any other key keeps it and does nothing else, `ctrl-c` quits,
-    and a paste goes nowhere. The dialog of an invalid session that shows
-    meanwhile takes the next key first, and the question shows again
-    after it. The switcher stays open on the queues looked at again, with
-    the cursor on the same row or the last queue's, never on the
-    new-queue row. Where `backspace` removes the queue under the cursor,
-    the key bar reads `↑/↓  move   enter  switch   backspace  remove
-    esc/q  close`, and a bar too narrow for it leaves `backspace  remove`
-    out first. The switcher does not remove the queue this asqr watches,
-    a queue given by `--dir`, the default queue, or a queue in which
-    sessions wait, which the command line removes with `--force`; there
-    `backspace` says why in the status line (section 7.9). On the
-    new-queue row `backspace` deletes as it does in a field, and does
-    nothing once `esc` stopped the typing.
+    switch   backspace  remove   esc/q  close`, with `backspace` as the
+    next bullet says.
+  - `backspace` on a queue's row deletes the queue where it held nothing
+    when the switcher looked, as `prune` counts it (section 5.9, ADR
+    114), and otherwise takes it out of the lists for new work (section
+    5.11, ADR 108), after a question. The status line asks `! delete
+    queue <name>? It holds nothing.` or `! remove queue <name> from the
+    lists? Its history stays.`, in the warning colour and before any
+    other notice, and the key bar reads `enter/y  delete   any other key
+    keep` or `enter/y  remove   any other key  keep`. `enter` or `y`
+    deletes or removes the queue; any other key keeps it and does
+    nothing else, `ctrl-c` quits, and a paste goes nowhere. The deletion
+    looks at the queue again under both locks, as on quitting (section
+    7.1), and keeps a queue where something arrived meanwhile. The dialog
+    of an invalid session that shows meanwhile takes the next key first,
+    and the question shows again after it. The switcher stays open on
+    the queues looked at again, with the cursor on the same row or the
+    last queue's, never on the new-queue row.
+  - The key bar names `backspace` on every queue row: `backspace
+    delete` where the queue held nothing, `backspace  remove` on a queue
+    with data, the default queue and a queue given by `--dir`. The
+    switcher does not delete or remove the queue this asqr watches, a
+    queue given by `--dir`, the default queue, or a queue in which
+    sessions wait, which the command line removes with `--force`; on
+    those rows the key and its description are dim, and `backspace` says
+    why in the status line (section 7.9). A bar too narrow for every
+    hint leaves out `esc/q  close` first, then `backspace`. On the
+    new-queue row `backspace` removes the last character typed, the bar
+    names no `backspace`, and it does nothing once `esc` stopped the
+    typing.
   - The new-queue row is a field as soon as the cursor stands on it:
     letters, digits, `-`, `_` and `.` type there, `q` and `w` too,
     `backspace` removes the last character, `↑` leaves the row and
@@ -3173,22 +3196,32 @@ keeps the session and shows its own notice instead.
   7.6) the status line says what came of it, naming a queue by its
   name:
 
+      ✔ deleted queue scratch
       ✔ removed queue old-work
+      queue scratch is deleted already
       queue old-work is removed already
+      ! queue scratch is no longer empty; it stays
       ! 3 sessions wait in weekly; asqr queues remove --force weekly removes it
       ! asqr watches asqr-todos itself; switch to another queue to remove it
+      ! asqr watches scratch itself; switch to another queue to delete it
       ! a queue given by --dir is your own directory; asqr removes only named queues
       ! the default queue cannot be removed
       ✗ another asqr is watching queue weekly
       ✗ cannot remove queue weekly: it is busy; try again in a moment
+      ✗ cannot delete queue scratch: it is busy; try again in a moment
       ✗ cannot remove queue weekly: <reason>
+      ✗ cannot delete queue scratch: <reason>
 
-  The first two are news, the second for a queue that was out of the
-  lists already. The warnings say why `backspace` removed nothing; the
-  first of them also shows where a session arrived in the queue after the
-  switcher listed it. The errors say that another asqr took the queue, a
-  command such as `asqr compact` held it, or the removal failed (section
-  5.11).
+  The first four are news, the third and fourth for a queue that was
+  gone or out of the lists already. The warnings say why `backspace`
+  deleted or removed nothing: something arrived in a queue that held
+  nothing when the switcher looked; a session arrived in a queue after
+  the switcher listed it; or the switcher refuses the queue, where the
+  watched queue's warning says `delete it` for a queue that holds
+  nothing. The errors say that another asqr took the queue, a command
+  such as `asqr compact` held it, or the deletion or the removal failed
+  (sections 5.9 and 5.11), `<reason>` being `the queue is busy` where
+  the drafts lock was taken.
 - A replaced session file keeps the answers that still fit (section
   5.4), while a question the person has not touched takes the new
   file's defaults, and keeps where the person was: the question shown,

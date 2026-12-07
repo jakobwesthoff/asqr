@@ -89,7 +89,7 @@ tmux_session = "ntropy"
 | `[switcher]` `tmux_session` | The tmux session asqr runs in. Without it, asqr runs outside tmux. |
 | `[switcher]` `root` | The directory of the named queues, where the switcher offers a new queue. Required when a row has a `name`. |
 | `[[switcher.queues]]` `name` or `dir` | A named queue under `root`, or a `--dir` queue shown as written; one of the two. |
-| `[[switcher.queues]]` `waiting`, `watched` | The sessions waiting in it (default 0) and whether this asqr watches it (default false). |
+| `[[switcher.queues]]` `waiting`, `watched`, `empty` | The sessions waiting in it (default 0), whether this asqr watches it (default false) and whether it holds nothing (default false), which the key bar shows as `backspace  delete`. |
 | `[[switcher.taken]]` `name`, `tmux_session` | A queue another asqr watches, and the tmux session it runs in. |
 
 The switcher shows its rows in the order the scene lists them; asqr lists

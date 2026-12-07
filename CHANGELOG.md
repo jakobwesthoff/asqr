@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the start picker until `asqr prune --yes`. The default queue, a queue
   given by `--dir` and a queue directory that is a symbolic link stay, and
   so does a queue the switcher leaves.
+- `backspace` in the queue switcher and the start picker deletes a queue
+  that holds nothing, after the question `delete queue <name>? It holds
+  nothing.`; a queue with history is taken out of the lists as before.
+  The key bar names `backspace` on every queue row, `delete` or `remove`,
+  dim where the switcher refuses it, and a bar too narrow for every hint
+  leaves `esc/q  close` (`q  quit` in the picker) out before it.
 
 ## [0.19.0] - 2026-11-20
 

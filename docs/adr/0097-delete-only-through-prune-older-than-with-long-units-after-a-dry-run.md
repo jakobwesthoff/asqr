@@ -17,7 +17,7 @@ Amended by [100. Keep the files a finished session showed](0100-keep-the-files-a
 
 Amended by [101. Replay finished sessions through asqr history and asqr replay](0101-replay-finished-sessions-through-history-and-replay.md)
 
-Amended by [114. Delete a named queue that holds nothing when its asqr quits](0114-delete-a-named-queue-that-holds-nothing-when-its-asqr-quits.md)
+Amended by [114. Delete a named queue that holds nothing when its asqr quits and through backspace](0114-delete-a-named-queue-that-holds-nothing-when-its-asqr-quits-and-through-backspace.md)
 
 ## Context
 

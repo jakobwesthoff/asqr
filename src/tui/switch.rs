@@ -18,8 +18,9 @@ use crate::cli::shell_word;
 use crate::keep::worker::KeepWorker;
 use crate::pairing::{self, Tmux, TmuxFailure, TmuxPane};
 use crate::queue::{
-    DeleteError, Holder, LockError, QueueLocation, QueueLock, QueueSummary, RemoveError, Removed,
-    compact_quietly, delete_watched_if_empty, list_queues, lock_queue, summarize,
+    DEFAULT_QUEUE, DeleteError, Holder, LockError, QueueLocation, QueueLock, QueueSummary,
+    RemoveError, Removed, compact_quietly, delete_watched_if_empty, holds_nothing_now, list_queues,
+    lock_queue, summarize,
 };
 use crate::settings::SettingsStore;
 
@@ -74,6 +75,7 @@ pub fn queue_choice(
                 session: sessions.of(holder).map(str::to_owned),
             }),
             _ => rows.push(QueueRow {
+                empty: holds_nothing(root, &summary.location),
                 location: summary.location.clone(),
                 label,
                 agent_dir,
@@ -91,6 +93,18 @@ pub fn queue_choice(
         root: root.map(Path::to_path_buf),
         place,
     }
+}
+
+/// Whether the queue at `location` holds nothing, as `asqr prune` counts
+/// it. A queue that cannot be read counts as one with data, which
+/// `backspace` only takes out of the lists. The default queue by a name
+/// that differs in case, which a filesystem that ignores case lists as a
+/// row of its own, counts as one with data as `default` does: the
+/// deletion refuses it anyway.
+fn holds_nothing(root: Option<&Path>, location: &QueueLocation) -> bool {
+    let alias_of_default = !location.is_default()
+        && root.is_some_and(|root| location.same_queue(&QueueLocation::named(root, DEFAULT_QUEUE)));
+    !alias_of_default && holds_nothing_now(location).unwrap_or(false)
 }
 
 /// A queue ready to be watched: this process holds its lock and watches
@@ -168,7 +182,7 @@ pub fn let_go_on_quit(
         Err(reason @ DeleteError::Busy) => {
             tracing::info!(queue, %reason, "kept the queue as asqr quit");
         }
-        Err(reason @ DeleteError::Io(_)) => {
+        Err(reason @ (DeleteError::Io(_) | DeleteError::Held(_))) => {
             tracing::warn!(queue, %reason, "could not delete the empty queue as asqr quit");
         }
     }
@@ -405,8 +419,25 @@ fn switched_notice(new: &str, old: &str, left: usize, pinned: Result<(), TmuxFai
 }
 
 // =========================================================================
-// Removing a queue from the lists (spec sections 5.11 and 7.6)
+// Deleting a queue and removing it from the lists (spec sections 5.9, 5.11
+// and 7.6)
 // =========================================================================
+
+/// The question the status line asks while the switcher or the picker
+/// waits for the person to confirm what `backspace` does to the queue of
+/// `row`: delete it, or take it out of the lists.
+pub fn confirm_question(row: &QueueRow) -> Notice {
+    if row.deletes() {
+        deletion_question(&row.label)
+    } else {
+        removal_question(&row.label)
+    }
+}
+
+/// The question for the deletion of the queue `label`, which held nothing.
+pub fn deletion_question(label: &str) -> Notice {
+    Notice::naming_queue(Tone::Warning, "delete queue ", label, "? It holds nothing.")
+}
 
 /// The question the status line asks while the switcher or the picker
 /// waits for the person to confirm the removal of the queue `label`.
@@ -422,11 +453,15 @@ pub fn removal_question(label: &str) -> Notice {
 /// The notice for a queue the switcher does not remove, for `why`.
 pub fn not_removed_notice(why: &Why) -> Notice {
     match why {
-        Why::Watched(label) => Notice::naming_queue(
+        Why::Watched { label, deletes } => Notice::naming_queue(
             Tone::Warning,
             "asqr watches ",
             label,
-            " itself; switch to another queue to remove it",
+            if *deletes {
+                " itself; switch to another queue to delete it"
+            } else {
+                " itself; switch to another queue to remove it"
+            },
         ),
         Why::Dir => Notice::new(
             Tone::Warning,
@@ -461,6 +496,52 @@ pub fn remove_from_lists(target: &QueueLocation, app: &mut App, host: &mut impl 
     app.removed(&label, &outcome);
     app.refresh_queues(host.queues());
     app.set_elsewhere(host.elsewhere());
+}
+
+/// Deletes `target`, a queue that held nothing, through `host`, says what
+/// came of it, and shows the switcher the queues looked at again, as
+/// [`remove_from_lists`] does.
+pub fn delete_from_disk(target: &QueueLocation, app: &mut App, host: &mut impl Host) {
+    let label = queue_label(target, host.home());
+    let outcome = host.delete_queue(target);
+    app.deleted(&label, &outcome);
+    app.refresh_queues(host.queues());
+    app.set_elsewhere(host.elsewhere());
+}
+
+/// The notice for the deletion of queue `label` that ended in `outcome`.
+pub fn deletion_notice(label: &str, outcome: &Result<(), DeleteError>) -> Notice {
+    match outcome {
+        Ok(()) => Notice::naming_queue(Tone::Success, "✔ deleted queue ", label, ""),
+        Err(DeleteError::NotThere) => {
+            Notice::naming_queue(Tone::Info, "queue ", label, " is deleted already")
+        }
+        Err(DeleteError::NotEmpty) => Notice::naming_queue(
+            Tone::Warning,
+            "queue ",
+            label,
+            " is no longer empty; it stays",
+        ),
+        // A command names itself in the lock file and lets go of the queue
+        // on its own.
+        Err(DeleteError::Held(holder)) if holder.text.contains(", running asqr ") => {
+            Notice::naming_queue(
+                Tone::Error,
+                "cannot delete queue ",
+                label,
+                ": it is busy; try again in a moment",
+            )
+        }
+        Err(DeleteError::Held(_)) => {
+            Notice::naming_queue(Tone::Error, "another asqr is watching queue ", label, "")
+        }
+        Err(error) => Notice::naming_queue(
+            Tone::Error,
+            "cannot delete queue ",
+            label,
+            &format!(": {error}"),
+        ),
+    }
 }
 
 /// The notice for the removal of queue `label` that ended in `outcome`.
@@ -1095,6 +1176,150 @@ mod tests {
                 waiting: 1
             }),
             "1 session waits in weekly; asqr queues remove --force weekly removes it"
+        );
+    }
+
+    #[test]
+    fn the_watched_queue_warning_names_delete_for_an_empty_queue() {
+        let warned = not_removed_notice(&Why::Watched {
+            label: "scratch".into(),
+            deletes: true,
+        });
+
+        assert_eq!(
+            warned.text,
+            "asqr watches scratch itself; switch to another queue to delete it"
+        );
+    }
+
+    #[test]
+    fn the_deletion_question_says_the_queue_holds_nothing() {
+        let question = deletion_question("scratch");
+
+        assert_eq!(question.tone, Tone::Warning);
+        assert_eq!(question.text, "delete queue scratch? It holds nothing.");
+    }
+
+    #[test]
+    fn the_confirm_question_follows_what_backspace_does() {
+        let row = |empty| QueueRow {
+            location: QueueLocation::named(Path::new("/data/asqr"), "scratch"),
+            label: "scratch".into(),
+            agent_dir: None,
+            waiting: 0,
+            watched: false,
+            empty,
+        };
+
+        assert_eq!(
+            confirm_question(&row(true)).text,
+            "delete queue scratch? It holds nothing."
+        );
+        assert_eq!(
+            confirm_question(&row(false)).text,
+            "remove queue scratch from the lists? Its history stays."
+        );
+    }
+
+    #[test]
+    fn each_end_of_a_deletion_has_its_notice() {
+        let holder = |text: &str| crate::queue::Holder {
+            text: text.into(),
+            tmux: None,
+        };
+        let said = |outcome: Result<(), DeleteError>| {
+            let notice = deletion_notice("scratch", &outcome);
+            (notice.tone, notice.text)
+        };
+
+        assert_eq!(
+            said(Ok(())),
+            (Tone::Success, "✔ deleted queue scratch".into())
+        );
+        assert_eq!(
+            said(Err(DeleteError::NotThere)),
+            (Tone::Info, "queue scratch is deleted already".into())
+        );
+        assert_eq!(
+            said(Err(DeleteError::NotEmpty)),
+            (
+                Tone::Warning,
+                "queue scratch is no longer empty; it stays".into()
+            )
+        );
+        assert_eq!(
+            said(Err(DeleteError::Held(holder(
+                "pid 7 on host, running asqr compact"
+            )))),
+            (
+                Tone::Error,
+                "cannot delete queue scratch: it is busy; try again in a moment".into()
+            )
+        );
+        assert_eq!(
+            said(Err(DeleteError::Held(holder("pid 7 on host")))),
+            (Tone::Error, "another asqr is watching queue scratch".into())
+        );
+        assert_eq!(
+            said(Err(DeleteError::Busy)),
+            (
+                Tone::Error,
+                "cannot delete queue scratch: the queue is busy".into()
+            )
+        );
+    }
+
+    #[test]
+    fn the_choice_marks_the_queues_that_hold_nothing() {
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let root = scratch.path();
+        queue(root, "work", 0);
+        let old = queue(root, "old", 0);
+        std::fs::write(old.archive().join("earlier.json"), "{}").expect("archive entry");
+        queue(root, "waiting", 1);
+
+        let choice = queue_choice(
+            Some(root),
+            None,
+            None,
+            None,
+            &pairing::testing::Unasked,
+            None,
+        );
+
+        let marks: Vec<_> = choice
+            .rows
+            .iter()
+            .map(|row| (row.label.as_str(), row.empty))
+            .collect();
+        // `default` is never made, which counts as nothing in it; the row
+        // never deletes, as `deletes` leaves the default queue out.
+        assert_eq!(
+            marks,
+            [
+                ("default", true),
+                ("old", false),
+                ("waiting", false),
+                ("work", true)
+            ]
+        );
+    }
+
+    #[test]
+    fn the_default_queue_by_another_case_reads_as_holding_data() {
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let root = scratch.path();
+        let default = queue(root, "default", 0);
+        let upper = QueueLocation::named(root, "Default");
+        // macOS's filesystem ignores case by default, most Linux ones do
+        // not; the test asks the one it runs on.
+        let ignores_case = upper.dir().exists();
+
+        assert!(holds_nothing(Some(root), &default), "`default` itself");
+        assert_eq!(
+            holds_nothing(Some(root), &upper),
+            !ignores_case,
+            "`Default` is the default queue where the filesystem ignores case"
         );
     }
 

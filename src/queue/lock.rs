@@ -210,7 +210,7 @@ pub(crate) fn acquired(attempt: Result<(), TryLockError>) -> io::Result<bool> {
 /// How often, and how far apart, a held lock is tried before the queue
 /// counts as watched: 200 ms in all.
 pub const LOCK_ATTEMPTS: u32 = 10;
-const LOCK_RETRY: std::time::Duration = std::time::Duration::from_millis(20);
+pub(super) const LOCK_RETRY: std::time::Duration = std::time::Duration::from_millis(20);
 
 /// Takes the queue lock for this process, which runs in the tmux pane
 /// `tmux` where given.
@@ -301,7 +301,7 @@ pub fn lock_queue_for(
     })
 }
 
-fn lock_queue_waiting(
+pub(super) fn lock_queue_waiting(
     location: &QueueLocation,
     attempts: u32,
     purpose: &str,

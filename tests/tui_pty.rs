@@ -1458,6 +1458,39 @@ fn backspace_and_y_in_the_switcher_take_a_queue_out_of_the_lists() {
     );
 }
 
+/// `backspace` on a queue that holds nothing deletes it after a question
+/// (ADR 114).
+#[test]
+fn backspace_and_y_in_the_switcher_delete_an_empty_queue() {
+    let sandbox = Sandbox::new();
+    let scratch = asqr::queue::QueueLocation::named(&sandbox.data_dir(), "scratch");
+    scratch.create_layout().expect("an empty queue");
+    let mut tui = Tui::start_with(
+        &sandbox,
+        &["--queue", "work", "--no-notify"],
+        PASSTHROUGH_ON,
+        &[],
+    );
+    tui.answer_the_query(NO_GRAPHICS);
+    tui.wait_for("Nothing to answer");
+    tui.press("w");
+    tui.wait_for("◀ this asqr");
+    // The rows: default, scratch, work; the cursor opens on work.
+    tui.press("k");
+    tui.wait_for("backspace  delete");
+    tui.send("\x7f");
+    tui.wait_for("delete queue scratch? It holds nothing.");
+    tui.press("y");
+    tui.wait_for("deleted queue scratch");
+    tui.wait_until_gone("  scratch ");
+    tui.press("q");
+    tui.wait_for("Nothing to answer");
+    tui.press("q");
+
+    assert_eq!(tui.wait_for_exit(), 0);
+    assert!(!scratch.dir().exists(), "the queue is deleted");
+}
+
 /// A queue the switcher leaves stays, empty as it is; the queue asqr quits
 /// on goes (ADR 114).
 #[test]
@@ -1508,6 +1541,30 @@ fn backspace_and_y_in_the_picker_take_a_queue_out_of_the_lists() {
 
     assert_eq!(tui.wait_for_exit(), 0);
     assert!(!old.active_marker().exists());
+}
+
+/// The start picker deletes a queue that holds nothing the same way.
+#[test]
+fn backspace_and_y_in_the_picker_delete_an_empty_queue() {
+    let sandbox = Sandbox::new();
+    let idle = asqr::queue::QueueLocation::named(&sandbox.data_dir(), "idle");
+    idle.create_layout().expect("an empty queue");
+    used_and_finished(&sandbox, "old");
+    let mut tui = Tui::start_with(&sandbox, &["--no-notify"], PASSTHROUGH_ON, &[("TMUX", "")]);
+    tui.answer_the_query(NO_GRAPHICS);
+    tui.wait_for("enter  watch");
+    // The rows: default, idle, old; the cursor opens on default.
+    tui.press("j");
+    tui.wait_for("backspace  delete");
+    tui.send("\x7f");
+    tui.wait_for("delete queue idle? It holds nothing.");
+    tui.press("y");
+    tui.wait_for("deleted queue idle");
+    tui.wait_until_gone("  idle ");
+    tui.press("q");
+
+    assert_eq!(tui.wait_for_exit(), 0);
+    assert!(!idle.dir().exists(), "the queue is deleted");
 }
 
 /// A signal while the picker shows ends asqr as it ends the run, and the

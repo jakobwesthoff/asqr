@@ -47,7 +47,7 @@ use crate::settings::Settings;
 use crate::tui::text_field::FieldShape;
 use crate::tui::{
     App, Extent, Focus, Invalid, Notice, Overlay, PanePage, RowCut, SessionState, Switcher, Tone,
-    removal_question,
+    confirm_question,
 };
 
 /// Below this size the layout does not fit; a message says so instead.
@@ -720,7 +720,7 @@ fn status_line(app: &App, state: Option<&SessionState>, width: u16) -> Line<'sta
         .switcher()
         .and_then(Switcher::confirming)
         .filter(|_| app.invalid_shown().is_none())
-        .map(|row| removal_question(&row.label));
+        .map(confirm_question);
     let notice = question
         .as_ref()
         .or(app.current_notice())
@@ -2628,6 +2628,7 @@ mod tests {
             agent_dir: None,
             waiting,
             watched,
+            empty: false,
         };
         crate::tui::QueueChoice {
             rows: vec![
@@ -2659,7 +2660,12 @@ mod tests {
         insta::assert_snapshot!("switcher_over_a_session", backend);
         assert_eq!(
             row(buf, 23).trim_end(),
-            " ↑/↓  move   enter  switch   esc/q  close"
+            " ↑/↓  move   enter  switch   backspace  remove   esc/q  close"
+        );
+        assert_eq!(
+            look_at(buf, "backspace"),
+            (Color::Reset, Modifier::DIM),
+            "the watched queue is refused, so the key shows dim"
         );
         assert!(
             buf[find(buf, "Release")].modifier.contains(Modifier::DIM),
@@ -2676,7 +2682,10 @@ mod tests {
         let buf = backend.buffer();
 
         insta::assert_snapshot!("switcher_over_the_empty_queue", backend);
-        assert!(row(buf, 23).starts_with(" ↑/↓  move   enter  switch   esc/q  close"));
+        assert!(
+            row(buf, 23)
+                .starts_with(" ↑/↓  move   enter  switch   backspace  remove   esc/q  close")
+        );
         assert!(row(buf, 23).ends_with("asqr 0.0.0"), "{backend}");
     }
 
@@ -2729,7 +2738,7 @@ mod tests {
     }
 
     #[test]
-    fn a_narrow_key_bar_leaves_out_backspace_first() {
+    fn a_narrow_switcher_bar_leaves_out_close_before_backspace() {
         let mut app = app(&[("release", RELEASE)]);
         app.open_queues(queues(in_tmux_asqr()));
         keys(&mut app, "k");
@@ -2738,7 +2747,47 @@ mod tests {
 
         assert_eq!(
             row(backend.buffer(), 23).trim_end(),
-            " ↑/↓  move   enter  switch   esc/q  close"
+            " ↑/↓  move   enter  switch   backspace  remove"
+        );
+    }
+
+    #[test]
+    fn the_key_bar_names_backspace_delete_on_an_empty_queue() {
+        let mut app = app(&[("release", RELEASE)]);
+        let mut choice = queues(in_tmux_asqr());
+        choice.rows[0].empty = true;
+        app.open_queues(choice);
+        keys(&mut app, "k");
+
+        let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
+        let buf = backend.buffer();
+
+        assert_eq!(
+            row(buf, 23).trim_end(),
+            " ↑/↓  move   enter  switch   backspace  delete   esc/q  close"
+        );
+        assert_eq!(look_at(buf, "backspace"), (Color::Cyan, Modifier::BOLD));
+    }
+
+    #[test]
+    fn backspace_on_an_empty_queue_asks_to_delete_it() {
+        let mut app = app(&[("release", RELEASE)]);
+        let mut choice = queues(in_tmux_asqr());
+        choice.rows[0].empty = true;
+        app.open_queues(choice);
+        keys(&mut app, "k");
+        special(&mut app, KeyCode::Backspace);
+
+        let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
+        let buf = backend.buffer();
+
+        assert_eq!(
+            row(buf, 22).trim_end(),
+            "! delete queue asqr-todo? It holds nothing."
+        );
+        assert_eq!(
+            row(buf, 23).trim_end(),
+            " enter/y  delete   any other key  keep"
         );
     }
 

@@ -136,6 +136,7 @@ fn apply(app: &mut App, effect: AppEffect, scene: &Scene, number: usize, key: &K
         AppEffect::Edit(_) => Err(refused("opens an editor")),
         AppEffect::Switch(_) => Err(refused("switches the queue")),
         AppEffect::RemoveQueue(_) => Err(refused("removes a queue")),
+        AppEffect::DeleteQueue(_) => Err(refused("deletes a queue")),
         // The value changed in memory already; a picture never writes the person's settings file.
         AppEffect::SaveSetting(_) => Ok(()),
     }
@@ -184,6 +185,7 @@ fn queue_choice(switcher: &crate::scene::Switcher) -> QueueChoice {
                 agent_dir,
                 waiting: queue.waiting,
                 watched: queue.watched,
+                empty: queue.empty,
             }
         })
         .collect();
@@ -668,6 +670,23 @@ mod tests {
 
         assert!(
             error.contains("key 4 (\"y\") removes a queue, which scenes do not play"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn deleting_a_queue_is_refused() {
+        let error = error(&scene_with(
+            "\"w\", \"j\", \"backspace\", \"y\"",
+            &format!(
+                "{RELEASE}[switcher]\ntmux_session = \"asqr\"\nroot = \"/data/asqr\"\n\
+                 [[switcher.queues]]\nname = \"asqr-todos\"\nwatched = true\n\
+                 [[switcher.queues]]\nname = \"scratch\"\nempty = true\n"
+            ),
+        ));
+
+        assert!(
+            error.contains("key 4 (\"y\") deletes a queue, which scenes do not play"),
             "{error}"
         );
     }

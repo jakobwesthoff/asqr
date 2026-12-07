@@ -164,6 +164,15 @@ pub(super) struct Hint {
     pub(super) key: &'static str,
     pub(super) what: &'static str,
     pub(super) rank: Rank,
+    /// Whether the key refuses where the cursor is: it shows dim, as its
+    /// description does.
+    pub(super) dim: bool,
+}
+
+impl Hint {
+    const fn dimmed(self) -> Hint {
+        Hint { dim: true, ..self }
+    }
 }
 
 /// How long a hint stays in a key bar too narrow for all of them; a later
@@ -177,8 +186,8 @@ pub(super) enum Rank {
     /// `ctrl-u`/`ctrl-d`, beside the page keys and after `tab`.
     HalfPage,
     /// `n`, and `backspace` right of it while it can clear a pick; in the
-    /// queue switcher and the start picker, `backspace` where it removes a
-    /// queue.
+    /// queue switcher and the start picker, `backspace` and the way out,
+    /// which a narrow bar leaves out before `backspace` (ADR 114).
     Note,
     Context,
     /// Switching questions, or scrolling the context pane sideways.
@@ -192,7 +201,12 @@ pub(super) enum Rank {
 }
 
 const fn hint(key: &'static str, what: &'static str, rank: Rank) -> Hint {
-    Hint { key, what, rank }
+    Hint {
+        key,
+        what,
+        rank,
+        dim: false,
+    }
 }
 
 /// The hints that more than one set shares.
@@ -293,9 +307,10 @@ pub(super) fn switcher_hints(switcher: &Switcher) -> Vec<Hint> {
 }
 
 /// The keys of the queue list of `switcher`: `enter` does `what` and
-/// `leave` leaves it. While it asks about a removal, any key answers;
-/// `backspace` shows where it removes the queue under the cursor and is
-/// the first to go where the bar is narrow.
+/// `leave` leaves it. While it asks about a deletion or a removal, any key
+/// answers. `backspace` shows on every queue row, `delete` where the queue
+/// held nothing and `remove` otherwise, dim where the switcher refuses it;
+/// a bar too narrow for every hint leaves the way out first.
 fn queue_hints(switcher: &Switcher, what: &'static str, leave: Hint) -> Vec<Hint> {
     if switcher.typing() {
         return vec![
@@ -303,9 +318,13 @@ fn queue_hints(switcher: &Switcher, what: &'static str, leave: Hint) -> Vec<Hint
             hint("esc", "stop typing", Rank::Leave),
         ];
     }
-    if switcher.confirming().is_some() {
+    if let Some(row) = switcher.confirming() {
         return vec![
-            hint("enter/y", "remove", Rank::Cursor),
+            hint(
+                "enter/y",
+                if row.deletes() { "delete" } else { "remove" },
+                Rank::Cursor,
+            ),
             hint("any other key", "keep", Rank::Leave),
         ];
     }
@@ -313,10 +332,23 @@ fn queue_hints(switcher: &Switcher, what: &'static str, leave: Hint) -> Vec<Hint
         hint("↑/↓", "move", Rank::Cursor),
         hint("enter", what, Rank::Cursor),
     ];
-    if switcher.removes_under_cursor() {
-        hints.push(hint("backspace", "remove", Rank::Note));
+    if let Some(backspace) = switcher.backspace_under_cursor() {
+        let what = if backspace.deletes {
+            "delete"
+        } else {
+            "remove"
+        };
+        let hint = hint("backspace", what, Rank::Note);
+        hints.push(if backspace.refused {
+            hint.dimmed()
+        } else {
+            hint
+        });
     }
-    hints.push(leave);
+    hints.push(Hint {
+        rank: Rank::Note,
+        ..leave
+    });
     hints
 }
 
@@ -503,7 +535,12 @@ pub(super) fn key_line(hints: &[Hint], width: u16) -> Line<'static> {
 
     let mut spans = Vec::new();
     for hint in kept {
-        spans.push(Span::styled(format!(" {} ", hint.key), theme::key()));
+        let key = if hint.dim {
+            theme::secondary()
+        } else {
+            theme::key()
+        };
+        spans.push(Span::styled(format!(" {} ", hint.key), key));
         spans.push(Span::styled(
             format!(" {}  ", hint.what),
             theme::secondary(),
@@ -1644,6 +1681,18 @@ mod tests {
                 "{lines:#?}"
             );
         }
+    }
+
+    #[test]
+    fn a_dim_hint_shows_its_key_dim() {
+        let line = key_line(&[hint("backspace", "remove", Rank::Cursor).dimmed()], 40);
+        let area = Rect::new(0, 0, 40, 1);
+        let mut buf = Buffer::empty(area);
+        line.render(area, &mut buf);
+
+        let dim = (Color::Reset, Modifier::DIM);
+        assert_eq!(look_at(&buf, "backspace"), dim);
+        assert_eq!(look_at(&buf, "remove"), dim);
     }
 
     #[test]

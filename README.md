@@ -155,12 +155,13 @@ opens one of them read-only, with the files it showed. `asqr replay <ref>
 --json` prints a finished session with its result and the state of each
 file it showed, and `--extract <dir>` writes them as plain files, images
 included. In asqr, `w`
-switches to another queue without a restart, `backspace` there takes the
-queue under the cursor out of the list after asking, and the status line
-counts the sessions waiting in queues no asqr watches. asqr also deletes
-the named queue it watches, other than the default queue, when it quits
-and the queue holds nothing. Outside tmux, `asqr` with several queues and
-none chosen asks which one to watch first.
+switches to another queue without a restart, `backspace` there deletes
+the queue under the cursor where it holds nothing and otherwise takes it
+out of the list, after asking, and the status line counts the sessions
+waiting in queues no asqr watches. asqr also deletes the named queue it
+watches, other than the default queue, when it quits and the queue holds
+nothing. Outside tmux, `asqr` with several queues and none chosen asks
+which one to watch first.
 
 ## For agents
 

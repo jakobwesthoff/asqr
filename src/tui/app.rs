@@ -16,10 +16,10 @@ use super::scroll::scroll;
 use super::{
     DiffLayout, EditRequest, Effect, Extent, FieldShape, Offset, Page, PanePage, QueueChoice,
     REFUSED_NAME, RowCut, SessionState, SettingsKey, SettingsPane, Switcher, SwitcherKey,
-    TOO_LONG_NAME, not_removed_notice, removal_notice,
+    TOO_LONG_NAME, deletion_notice, not_removed_notice, removal_notice,
 };
 use crate::format::{Answer, ContextEntry, SessionResult, same_session_id};
-use crate::queue::{QueueLocation, RemoveError, Removed, WaitingQueue};
+use crate::queue::{DeleteError, QueueLocation, RemoveError, Removed, WaitingQueue};
 use crate::settings::{Setting, SettingsStore};
 
 /// How a finished session ends.
@@ -65,6 +65,9 @@ pub enum AppEffect {
     /// Take this queue out of the lists for new work (ADR 108); the
     /// switcher stays open.
     RemoveQueue(QueueLocation),
+    /// Delete this queue, which held nothing (ADR 114); the switcher stays
+    /// open.
+    DeleteQueue(QueueLocation),
 }
 
 /// What shows over the screen, at most one at a time.
@@ -433,6 +436,11 @@ impl App {
         self.show(removal_notice(label, outcome));
     }
 
+    /// Says what came of the deletion of queue `label`.
+    pub fn deleted(&mut self, label: &str, outcome: &Result<(), DeleteError>) {
+        self.show(deletion_notice(label, outcome));
+    }
+
     /// Hands the open switcher the queues looked at again after a removal.
     pub fn refresh_queues(&mut self, choice: QueueChoice) {
         if let Some(switcher) = &mut self.switcher {
@@ -591,6 +599,7 @@ impl App {
                     AppEffect::None
                 }
                 SwitcherKey::Remove(target) => AppEffect::RemoveQueue(target),
+                SwitcherKey::Delete(target) => AppEffect::DeleteQueue(target),
             };
         }
         if let Some(pane) = &mut self.pane {
@@ -1772,6 +1781,7 @@ mod tests {
             agent_dir: None,
             waiting: 0,
             watched,
+            empty: false,
         };
         QueueChoice {
             rows: vec![row("asqr-todos", true), row("default", false)],
@@ -1931,6 +1941,26 @@ mod tests {
         assert_eq!(
             app.handle(key('y')),
             AppEffect::RemoveQueue(QueueLocation::named(
+                std::path::Path::new("/data/asqr"),
+                "old"
+            ))
+        );
+        assert!(app.switcher().is_some());
+    }
+
+    #[test]
+    fn y_on_the_question_of_an_empty_queue_deletes_it() {
+        let mut app = App::default();
+        let mut choice = with_old();
+        choice.rows[2].empty = true;
+        app.open_queues(choice);
+        app.handle(key('j'));
+        app.handle(key('j'));
+        assert_eq!(app.handle(code(KeyCode::Backspace)), AppEffect::None);
+
+        assert_eq!(
+            app.handle(key('y')),
+            AppEffect::DeleteQueue(QueueLocation::named(
                 std::path::Path::new("/data/asqr"),
                 "old"
             ))
