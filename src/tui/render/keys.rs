@@ -307,10 +307,11 @@ pub(super) fn switcher_hints(switcher: &Switcher) -> Vec<Hint> {
 }
 
 /// The keys of the queue list of `switcher`: `enter` does `what` and
-/// `leave` leaves it. While it asks about a deletion or a hiding, any key
-/// answers. `backspace` shows on every queue row, `delete` where the queue
-/// held nothing and `hide` otherwise, dim where the switcher refuses it;
-/// a bar too narrow for every hint leaves the way out first.
+/// `leave` leaves it. While it asks about a dismissal, any key answers.
+/// `backspace` shows on every queue row with the label of its
+/// [`Dismissal`](crate::tui::Dismissal), `delete` or `hide`, dim where the
+/// switcher refuses it; a bar too narrow for every hint leaves the way out
+/// first.
 fn queue_hints(switcher: &Switcher, what: &'static str, leave: Hint) -> Vec<Hint> {
     if switcher.typing() {
         return vec![
@@ -320,11 +321,7 @@ fn queue_hints(switcher: &Switcher, what: &'static str, leave: Hint) -> Vec<Hint
     }
     if let Some(row) = switcher.confirming() {
         return vec![
-            hint(
-                "enter/y",
-                if row.deletes() { "delete" } else { "hide" },
-                Rank::Cursor,
-            ),
+            hint("enter/y", row.dismissal().label(), Rank::Cursor),
             hint("any other key", "keep", Rank::Leave),
         ];
     }
@@ -333,8 +330,7 @@ fn queue_hints(switcher: &Switcher, what: &'static str, leave: Hint) -> Vec<Hint
         hint("enter", what, Rank::Cursor),
     ];
     if let Some(backspace) = switcher.backspace_under_cursor() {
-        let what = if backspace.deletes { "delete" } else { "hide" };
-        let hint = hint("backspace", what, Rank::Note);
+        let hint = hint("backspace", backspace.dismissal.label(), Rank::Note);
         hints.push(if backspace.refused {
             hint.dimmed()
         } else {

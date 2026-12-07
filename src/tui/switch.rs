@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 
 use super::render::{View, shown_path};
 use super::{
-    App, Host, Inbox, InboxWatcher, Notice, Place, QueueChoice, QueueRow, TakenQueue, Why,
+    App, Dismissal, Host, Inbox, InboxWatcher, Notice, Place, QueueChoice, QueueRow, TakenQueue,
+    Why,
 };
 use super::{Tone, start_with_keeper, watch_inbox};
 use crate::cli::shell_word;
@@ -428,10 +429,9 @@ fn switched_notice(new: &str, old: &str, left: usize, pinned: Result<(), TmuxFai
 /// waits for the person to confirm what `backspace` does to the queue of
 /// `row`: delete it, or hide it.
 pub fn confirm_question(row: &QueueRow) -> Notice {
-    if row.deletes() {
-        deletion_question(&row.label)
-    } else {
-        hiding_question(&row.label)
+    match row.dismissal() {
+        Dismissal::Delete => deletion_question(&row.label),
+        Dismissal::Hide => hiding_question(&row.label),
     }
 }
 
@@ -446,18 +446,17 @@ pub fn hiding_question(label: &str) -> Notice {
     Notice::naming_queue(Tone::Warning, "hide queue ", label, "? Its history stays.")
 }
 
-/// The notice for a queue the switcher does not delete or hide, for `why`.
-pub fn not_removed_notice(why: &Why) -> Notice {
+/// The notice for a queue the switcher does not dismiss, for `why`.
+pub fn not_dismissed_notice(why: &Why) -> Notice {
     match why {
-        Why::Watched { label, deletes } => Notice::naming_queue(
+        Why::Watched { label, dismissal } => Notice::naming_queue(
             Tone::Warning,
             "asqr watches ",
             label,
-            if *deletes {
-                " itself; switch to another queue to delete it"
-            } else {
-                " itself; switch to another queue to hide it"
-            },
+            &format!(
+                " itself; switch to another queue to {} it",
+                dismissal.label()
+            ),
         ),
         Why::Dir => Notice::new(
             Tone::Warning,
@@ -1158,8 +1157,8 @@ mod tests {
     }
 
     #[test]
-    fn the_queues_the_switcher_does_not_remove_say_why() {
-        let said = |why: Why| not_removed_notice(&why).text;
+    fn the_queues_the_switcher_does_not_dismiss_say_why() {
+        let said = |why: Why| not_dismissed_notice(&why).text;
 
         assert_eq!(
             said(Why::Dir),
@@ -1177,9 +1176,9 @@ mod tests {
 
     #[test]
     fn the_watched_queue_warning_names_delete_for_an_empty_queue() {
-        let warned = not_removed_notice(&Why::Watched {
+        let warned = not_dismissed_notice(&Why::Watched {
             label: "scratch".into(),
-            deletes: true,
+            dismissal: Dismissal::Delete,
         });
 
         assert_eq!(
@@ -1289,7 +1288,7 @@ mod tests {
             .map(|row| (row.label.as_str(), row.empty))
             .collect();
         // `default` is never made, which counts as nothing in it; the row
-        // never deletes, as `deletes` leaves the default queue out.
+        // never deletes, as `dismissal` leaves the default queue out.
         assert_eq!(
             marks,
             [

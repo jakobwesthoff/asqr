@@ -16,7 +16,7 @@ use ratatui::crossterm::event::KeyEventKind;
 use super::render::draw_picker;
 use super::{
     Event, Notice, QueueChoice, REFUSED_NAME, Switcher, SwitcherKey, TOO_LONG_NAME, Tone,
-    not_removed_notice,
+    not_dismissed_notice,
 };
 use crate::queue::QueueLocation;
 
@@ -69,7 +69,7 @@ where
         notice = None;
         match answer {
             SwitcherKey::Stay | SwitcherKey::Close => {}
-            SwitcherKey::CannotRemove(why) => notice = Some(not_removed_notice(&why)),
+            SwitcherKey::CannotDismiss(why) => notice = Some(not_dismissed_notice(&why)),
             SwitcherKey::Hide(target) => {
                 let (said, choice) = hide(&target);
                 picker.refresh(choice);
@@ -281,7 +281,7 @@ mod tests {
     }
 
     #[test]
-    fn the_picker_does_not_remove_the_default_queue() {
+    fn the_picker_does_not_dismiss_the_default_queue() {
         let (hidden, screen) = run_hiding(vec![key(KeyCode::Backspace)]);
 
         assert_eq!(hidden, Vec::<String>::new());

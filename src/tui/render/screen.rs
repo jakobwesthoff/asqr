@@ -713,7 +713,7 @@ fn status_line(app: &App, state: Option<&SessionState>, width: u16) -> Line<'sta
             format!("{} is invalid and was answered with an error", invalid.id),
         )
     });
-    // The switcher's question about a hiding comes before any notice, as
+    // The switcher's question about a dismissal comes before any notice, as
     // the key bar answers it; the dialog of an invalid session stands over
     // the switcher and has the next key, so the question waits behind it.
     let question = app

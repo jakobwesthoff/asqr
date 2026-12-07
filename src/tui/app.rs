@@ -16,7 +16,7 @@ use super::scroll::scroll;
 use super::{
     DiffLayout, EditRequest, Effect, Extent, FieldShape, Offset, Page, PanePage, QueueChoice,
     REFUSED_NAME, RowCut, SessionState, SettingsKey, SettingsPane, Switcher, SwitcherKey,
-    TOO_LONG_NAME, deletion_notice, hiding_notice, not_removed_notice,
+    TOO_LONG_NAME, deletion_notice, hiding_notice, not_dismissed_notice,
 };
 use crate::format::{Answer, ContextEntry, SessionResult, same_session_id};
 use crate::queue::{DeleteError, Hidden, HideError, QueueLocation, WaitingQueue};
@@ -594,8 +594,8 @@ impl App {
                     self.switcher = None;
                     AppEffect::Switch(target)
                 }
-                SwitcherKey::CannotRemove(why) => {
-                    self.show(not_removed_notice(&why));
+                SwitcherKey::CannotDismiss(why) => {
+                    self.show(not_dismissed_notice(&why));
                     AppEffect::None
                 }
                 SwitcherKey::Hide(target) => AppEffect::HideQueue(target),
@@ -1969,7 +1969,7 @@ mod tests {
     }
 
     #[test]
-    fn a_queue_the_switcher_does_not_remove_is_a_notice() {
+    fn a_queue_the_switcher_does_not_dismiss_is_a_notice() {
         let mut app = App::default();
         app.open_queues(choice());
 

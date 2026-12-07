@@ -65,7 +65,7 @@ pub fn draw_picker(
     .areas(area);
     let buf = frame.buffer_mut();
     Line::from(Span::styled(" asqr", theme::app_name())).render(title, buf);
-    // The question about a hiding comes before a notice, as the key bar
+    // The question about a dismissal comes before a notice, as the key bar
     // answers it.
     let question = picker.confirming().map(confirm_question);
     if let Some(notice) = question.as_ref().or(notice) {
