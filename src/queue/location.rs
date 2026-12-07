@@ -4,6 +4,7 @@
 
 //! Which queue a command works on (spec section 5.2).
 
+use std::io;
 use std::path::{Path, PathBuf};
 
 use thiserror::Error;
@@ -73,6 +74,22 @@ pub enum LocationError {
 
     #[error("no platform data directory found; use --dir to name a queue directory")]
     NoDataDirectory,
+}
+
+/// What a named queue's path holds, looked at without following a link: a
+/// link's name must never stand for the queue it leads to, so every command
+/// that acts on a queue by its name looks here before `same_queue` or an
+/// open follows the link (spec section 5.11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueueDir {
+    /// A directory: the queue is there.
+    Directory,
+    /// A symbolic link, wherever it leads.
+    Link,
+    /// Nothing at the path.
+    Missing,
+    /// Anything else, such as a file.
+    Other,
 }
 
 /// A resolved queue: its directory, and for a named queue the root it
@@ -197,6 +214,18 @@ impl QueueLocation {
 
     pub fn dir(&self) -> &Path {
         &self.dir
+    }
+
+    /// What this queue's path holds, by `symlink_metadata`. An error other
+    /// than "not found" is the caller's to answer.
+    pub fn dir_kind(&self) -> io::Result<QueueDir> {
+        match std::fs::symlink_metadata(self.dir()) {
+            Ok(metadata) if metadata.is_symlink() => Ok(QueueDir::Link),
+            Ok(metadata) if metadata.is_dir() => Ok(QueueDir::Directory),
+            Ok(_) => Ok(QueueDir::Other),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(QueueDir::Missing),
+            Err(error) => Err(error),
+        }
     }
 
     /// The root a named queue lives under; `None` for a queue given as a
@@ -674,5 +703,79 @@ mod tests {
             !is_default(dir("/data/asqr/queues/default")),
             "a directory is never the default"
         );
+    }
+
+    // =========================================================
+    // What a queue's path holds
+    // =========================================================
+
+    #[test]
+    fn a_queue_directory_is_a_directory() {
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let location = QueueLocation::named(scratch.path(), "work");
+        location.create_layout().expect("layout");
+
+        assert_eq!(location.dir_kind().expect("looks"), QueueDir::Directory);
+    }
+
+    #[test]
+    fn a_link_is_a_link_wherever_it_leads() {
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let work = QueueLocation::named(scratch.path(), "work");
+        work.create_layout().expect("layout");
+        let queues = scratch.path().join("queues");
+        std::os::unix::fs::symlink(work.dir(), queues.join("alias")).expect("link");
+        std::os::unix::fs::symlink(queues.join("nowhere"), queues.join("gone")).expect("link");
+
+        for name in ["alias", "gone"] {
+            let location = QueueLocation::named(scratch.path(), name);
+
+            assert_eq!(
+                location.dir_kind().expect("looks"),
+                QueueDir::Link,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_missing_path_is_missing() {
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let location = QueueLocation::named(scratch.path(), "work");
+
+        assert_eq!(location.dir_kind().expect("looks"), QueueDir::Missing);
+    }
+
+    #[test]
+    fn a_file_at_the_path_is_other() {
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let location = QueueLocation::named(scratch.path(), "stray");
+        std::fs::create_dir_all(scratch.path().join("queues")).expect("made");
+        std::fs::write(location.dir(), "no queue").expect("written");
+
+        assert_eq!(location.dir_kind().expect("looks"), QueueDir::Other);
+    }
+
+    #[test]
+    fn a_path_that_cannot_be_looked_at_is_an_error() {
+        use std::os::unix::fs::PermissionsExt;
+
+        // Root looks at a path whatever the mode of its directory.
+        if rustix::process::geteuid().is_root() {
+            eprintln!("skipped: root looks wherever it likes");
+            return;
+        }
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let location = QueueLocation::named(scratch.path(), "work");
+        location.create_layout().expect("layout");
+        let queues = scratch.path().join("queues");
+        std::fs::set_permissions(&queues, std::fs::Permissions::from_mode(0o000))
+            .expect("permissions change");
+
+        let looked = location.dir_kind();
+        std::fs::set_permissions(&queues, std::fs::Permissions::from_mode(0o755))
+            .expect("permissions back");
+
+        assert!(looked.is_err(), "{looked:?}");
     }
 }

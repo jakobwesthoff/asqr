@@ -15,7 +15,7 @@ use thiserror::Error;
 use super::finish::{ArchivedSession, OutboxState, Recovery, outbox_state, recover_one};
 use super::finish::{FinishError, archive_session, finish_steps};
 use super::{
-    DEFAULT_QUEUE, Gate, Holder, LOCK_ATTEMPTS, LockError, QueueLocation, Step, Waiting,
+    DEFAULT_QUEUE, Gate, Holder, LOCK_ATTEMPTS, LockError, QueueDir, QueueLocation, Step, Waiting,
     load_draft, lock_drafts, lock_queue_for, scan_inbox, session_sha256,
 };
 use crate::format::{
@@ -131,19 +131,15 @@ pub fn hide_queue_with(
         // person's own directory.
         return Err(HideError::NotThere);
     };
-    // The name as given, before anything else: `same_queue` and every open
-    // follow a link, and a link's name must never stand for the queue it
-    // leads to, the default queue included.
-    match std::fs::symlink_metadata(location.dir()) {
-        Ok(metadata) if metadata.is_symlink() => return Err(HideError::Link),
-        Ok(metadata) if metadata.is_dir() => {}
+    // The name as given, before anything else: see [`QueueDir`], the default
+    // queue included.
+    match location.dir_kind() {
+        Ok(QueueDir::Link) => return Err(HideError::Link),
+        Ok(QueueDir::Directory) => {}
         // The default queue is listed before its first use, when it has no
         // directory yet.
         _ if location.is_default() => return Err(HideError::Default),
-        Ok(_) => return Err(HideError::NotThere),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Err(HideError::NotThere);
-        }
+        Ok(QueueDir::Missing | QueueDir::Other) => return Err(HideError::NotThere),
         Err(error) => return Err(error.into()),
     }
     if location.is_default() || location.same_queue(&QueueLocation::named(root, DEFAULT_QUEUE)) {

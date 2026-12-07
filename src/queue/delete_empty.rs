@@ -16,7 +16,7 @@ use thiserror::Error;
 use super::lock::{LOCK_ATTEMPTS, LOCK_RETRY, lock_queue_waiting};
 use super::names::{entries_if_present, remove_if_present};
 use super::{
-    DEFAULT_QUEUE, Holder, LockError, QueueLocation, QueueLock, list_queues, lock_drafts,
+    DEFAULT_QUEUE, Holder, LockError, QueueDir, QueueLocation, QueueLock, list_queues, lock_drafts,
     try_lock_queue,
 };
 
@@ -108,22 +108,18 @@ fn delete_empty_queue_waiting(
 }
 
 /// The queues that are never deleted, in the order `asqr queues hide`
-/// checks them. The name is looked at as given, since opening a path
-/// follows a link.
+/// checks them. The name is looked at as given: see [`QueueDir`].
 fn refuse(location: &QueueLocation) -> Result<(), DeleteEmptyError> {
     let Some((_, root)) = location.name().zip(location.root()) else {
         return Err(DeleteEmptyError::Dir);
     };
-    match std::fs::symlink_metadata(location.dir()) {
-        Ok(metadata) if metadata.is_symlink() => return Err(DeleteEmptyError::Link),
-        Ok(metadata) if metadata.is_dir() => {}
+    match location.dir_kind() {
+        Ok(QueueDir::Link) => return Err(DeleteEmptyError::Link),
+        Ok(QueueDir::Directory) => {}
         // The default queue is listed before its first use, when it has no
         // directory yet.
         _ if location.is_default() => return Err(DeleteEmptyError::Default),
-        Ok(_) => return Err(DeleteEmptyError::NotThere),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Err(DeleteEmptyError::NotThere);
-        }
+        Ok(QueueDir::Missing | QueueDir::Other) => return Err(DeleteEmptyError::NotThere),
         Err(error) => return Err(error.into()),
     }
     if location.is_default() || location.same_queue(&QueueLocation::named(root, DEFAULT_QUEUE)) {
@@ -209,7 +205,7 @@ fn delete_one_if_empty(location: &QueueLocation, remove: bool) -> io::Result<boo
     // The default queue is listed before its first use. A link is no queue
     // directory, wherever it leads: opening it would follow it into
     // another directory. A watched queue is skipped by its lock below.
-    if !std::fs::symlink_metadata(location.dir()).is_ok_and(|metadata| metadata.is_dir()) {
+    if !matches!(location.dir_kind(), Ok(QueueDir::Directory)) {
         return Ok(false);
     }
     let Some(_instance) = try_lock_queue(location)? else {
