@@ -141,14 +141,14 @@ fn refuses_a_watched_queue_and_names_its_holder() {
 fn a_queue_a_command_holds_is_refused_with_the_commands_text() {
     let root = root();
     let work = used(root.path(), "work");
-    let _compacting = lock_queue_for(&work, 1, "asqr compact").expect("compact holds it");
+    let _compacting = lock_queue_for(&work, 1, "asqr history compact").expect("compact holds it");
 
     let refused = hide_queue(&work, false);
 
     match refused {
         Err(HideError::Held(holder)) => {
             assert!(
-                holder.text.ends_with(", running asqr compact"),
+                holder.text.ends_with(", running asqr history compact"),
                 "{holder:?}"
             )
         }

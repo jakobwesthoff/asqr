@@ -10,6 +10,8 @@ Amended by [85. Pair asqr and its agents through the tmux session](0085-pair-asq
 the lock file names the tmux pane of its holder, and a lock follows its
 path
 
+Amended by [116. Group the queue and history commands by what they act on](0116-group-the-queue-and-history-commands-by-what-they-act-on.md)
+
 ## Context
 
 Two TUIs on the same queue would show the same sessions and race to

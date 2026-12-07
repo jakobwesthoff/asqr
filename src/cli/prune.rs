@@ -2,20 +2,20 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! `asqr prune` (spec section 5.9).
+//! `asqr history prune` and `asqr history delete` (spec section 5.9).
 
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use super::Exit;
 use super::replay::find_entry;
-use crate::queue::{QueueLocation, Removal, delete_empty_queues, prune, prune_session};
+use crate::queue::{QueueLocation, Removal, prune, prune_session};
 
-/// The shortest age `prune` takes: 30 days, the age after which the
+/// The shortest age `history prune` takes: 30 days, the age after which the
 /// compaction bundles sessions and results.
 const PRUNE_FLOOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
-/// Parses the age of `prune --older-than`: a whole number and one unit,
+/// Parses the age of `history prune --older-than`: a whole number and one unit,
 /// `d` (days), `w` (weeks), `mo` (months of 30 days) or `y` (years of 365
 /// days), of at least 30 days. Used as clap's value parser, so a bad age
 /// is a usage error that names the form that works.
@@ -70,23 +70,10 @@ pub(super) fn parse_age(input: &str) -> Result<Duration, String> {
         .ok_or_else(|| format!("{input} is too long an age"))
 }
 
-/// Prunes the queue at `location`, then removes the named queues under
-/// `root` that nobody watches and that hold no file. Without `yes` it only
-/// says what it would remove.
-pub(super) fn run(
-    location: &QueueLocation,
-    root: Option<&Path>,
-    older_than: Duration,
-    yes: bool,
-) -> Exit {
-    let pruned = prune(location, older_than, SystemTime::now(), yes).and_then(|mut found| {
-        if let Some(root) = root {
-            let gone = found.clone();
-            found.extend(delete_empty_queues(root, yes, &gone)?);
-        }
-        Ok(found)
-    });
-    match pruned {
+/// Prunes the queue at `location` (`asqr history prune`). Without `yes` it
+/// only says what it would remove.
+pub(super) fn run(location: &QueueLocation, older_than: Duration, yes: bool) -> Exit {
+    match prune(location, older_than, SystemTime::now(), yes) {
         Ok(found) if yes => {
             for path in found {
                 tracing::info!(path = %path.display(), "pruned");
@@ -112,8 +99,9 @@ pub(super) fn run(
     }
 }
 
-/// Prunes the one finished session `reference` names, with the kept files
-/// only it used. Without `yes` it only says what it would remove.
+/// Deletes the one finished session `reference` names, with the kept files
+/// only it used (`asqr history delete`). Without `yes` it only says what it
+/// would remove.
 pub(super) fn run_session(
     location: &QueueLocation,
     root: Option<&Path>,
@@ -128,14 +116,14 @@ pub(super) fn run_session(
     // REF, and a delete must hit exactly one.
     if !unreadable.is_empty() {
         for error in &unreadable {
-            eprintln!("error: cannot prune the session while a bundle cannot be read: {error}");
+            eprintln!("error: cannot delete the session while a bundle cannot be read: {error}");
         }
         return Exit::Failure;
     }
     let removals = match prune_session(&entry, yes) {
         Ok(removals) => removals,
         Err(error) => {
-            eprintln!("error: cannot prune the session: {error}");
+            eprintln!("error: cannot delete the session: {error}");
             return Exit::Failure;
         }
     };

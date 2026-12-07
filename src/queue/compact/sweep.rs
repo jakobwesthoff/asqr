@@ -6,17 +6,16 @@
 //! ADR 115). It runs at the end of the compaction and is the only place
 //! where the compaction removes a loose `archive/files/<sha256>.<ext>`.
 //!
-//! A file stays while a loose session names it, while a bundled session
-//! names it and its bundle holds no intact copy, and for a day after it
-//! was last written. The bundles are read before the drafts lock, so no
-//! bundle read and no hashing happen under it: a keep job that waits
-//! longer than its attempts for the lock keeps no copies. That is safe
-//! because what the bundles need only shrinks while the compaction
-//! holds the queue lock: no other compaction adds entries, and `prune`
-//! only drops bundles, sessions and the files no other session of a
-//! bundle names through its recorded `path`; the search of the raw bytes
-//! below only keeps more. A name that was never judged against the
-//! bundles is therefore never removed.
+//! A file stays while a loose session names it, while a bundled session names
+//! it and its bundle holds no intact copy, and for a day after it was last
+//! written. The bundles are read before the drafts lock, so no bundle read and
+//! no hashing happen under it: a keep job that waits longer than its attempts
+//! for the lock keeps no copies. That is safe because what the bundles need
+//! only shrinks while the compaction holds the queue lock: no other compaction
+//! adds entries, and `history prune` and `history delete` only drop bundles,
+//! sessions and the files no other session of a bundle names through its
+//! recorded `path`; the search of the raw bytes below only keeps more. A name
+//! that was never judged against the bundles is therefore never removed.
 //!
 //! Under the drafts lock, the loose sessions are read again and the
 //! files removed. The keep worker places a copy and writes the
@@ -143,7 +142,7 @@ fn judge(
         }
         let mut reader = match BundleReader::open(location, month) {
             Ok(reader) => reader,
-            // A prune removed it since the listing; it needs nothing. A
+            // A history prune removed it since the listing; it needs nothing. A
             // link to nothing is no such bundle: it may stand for one.
             Err(BundleError::Io { path, source })
                 if source.kind() == io::ErrorKind::NotFound && is_gone(&path) =>

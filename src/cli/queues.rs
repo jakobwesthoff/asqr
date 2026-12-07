@@ -16,8 +16,8 @@ use crate::format::{is_valid_session_id, queue_argument};
 use crate::keep::apply::record_without_copies;
 use crate::pairing::{self, Tmux};
 use crate::queue::{
-    Ended, Hidden, HideError, LocationError, QueueLocation, QueueSummary, Rejection,
-    bundled_results, hide_queue, list_queues,
+    EmptyQueues, Ended, Hidden, HideError, LocationError, QueueLocation, QueueSummary, Rejection,
+    bundled_results, delete_empty_queues, hide_queue, list_queues,
 };
 
 /// The results of a queue: the ones in its outbox and the ones in its
@@ -151,6 +151,53 @@ pub(super) fn run_hide(root: Option<&Path>, tmux: &dyn Tmux, name: &str, force: 
             eprintln!("error: {}", refusal(&error, &shown, root, tmux));
             Exit::Failure
         }
+    }
+}
+
+/// `asqr queues delete --empty [--yes]`: deletes every named queue that
+/// nobody watches and that holds nothing, or only lists them (spec section
+/// 5.11).
+pub(super) fn run_delete_empty(root: Option<&Path>, yes: bool) -> Exit {
+    let Some(root) = root else {
+        eprintln!("{NO_ROOT}");
+        return Exit::Failure;
+    };
+    let EmptyQueues { deleted, failed } = match delete_empty_queues(root, yes) {
+        Ok(found) => found,
+        Err(error) => {
+            eprintln!("error: cannot delete the empty queues: {error}");
+            return Exit::Failure;
+        }
+    };
+    if deleted.is_empty() && failed.is_empty() {
+        println!("no queue holds nothing");
+    } else if yes {
+        for queue in &deleted {
+            let name = queue.name().expect("a named queue");
+            tracing::info!(queue = name, "deleted the empty queue");
+            println!("deleted queue {name}");
+        }
+    } else if !deleted.is_empty() {
+        for queue in &deleted {
+            println!(
+                "would delete queue {}",
+                queue.name().expect("a named queue")
+            );
+        }
+        println!("nothing was deleted; run again with --yes to delete these");
+    }
+    // A queue that failed does not stop the ones after it, and every one is
+    // named, so the person sees what is left.
+    for (queue, error) in &failed {
+        eprintln!(
+            "error: cannot delete queue {}: {error}",
+            queue.name().expect("a named queue")
+        );
+    }
+    if failed.is_empty() {
+        Exit::Success
+    } else {
+        Exit::Failure
     }
 }
 

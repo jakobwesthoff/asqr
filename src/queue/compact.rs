@@ -8,11 +8,11 @@
 //! proven to be inside its bundle and, in a sweep at the end ([`sweep`]),
 //! the loose kept files no session needs.
 //!
-//! The asqr that watches a queue runs it when it starts, and
-//! `asqr compact` runs it by hand, so the caller holds the queue lock. The
-//! bundle of a month is built without any lock, from files that are
-//! written once; the drafts lock covers only the check that nothing
-//! changed since, the rename and the removal of the loose files.
+//! The asqr that watches a queue runs it when it starts, and `asqr history
+//! compact` runs it by hand, so the caller holds the queue lock. The bundle of
+//! a month is built without any lock, from files that are written once; the
+//! drafts lock covers only the check that nothing changed since, the rename and
+//! the removal of the loose files.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io;
@@ -82,8 +82,8 @@ pub fn compact(location: &QueueLocation, lock: &QueueLock, now: SystemTime) -> C
 
 /// [`compact`] that tries the drafts lock `lock_attempts` times, and calls
 /// `between` for each month after its bundle is written and before the
-/// files are checked again. Tests change files there, as a `prune` or an
-/// asker might. The sweep of loose kept files runs last, with the same
+/// files are checked again. Tests change files there, as a `history prune` or
+/// an asker might. The sweep of loose kept files runs last, with the same
 /// number of lock attempts.
 pub fn compact_with(
     location: &QueueLocation,
@@ -335,8 +335,9 @@ fn bundle_month(
         return Ok(None);
     }
 
-    // From here on the drafts lock is held: `prune` deletes bundles and
-    // loose entries under it, and askers move outbox results under it.
+    // From here on the drafts lock is held: `history prune` and `history
+    // delete` delete bundles and loose entries under it, and askers move outbox
+    // results under it.
     let _lock = lock_drafts(location, lock_attempts)
         .map_err(|error| format!("the queue is busy: {error}"))?;
     // The inbox is read once for all candidates, not once for each.

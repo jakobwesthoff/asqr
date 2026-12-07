@@ -1041,14 +1041,15 @@ takes an exclusive advisory lock on it (flock on Unix).
   shown, with one `list-panes` call on that socket, so a renamed session
   or a moved window reads right. `status` and the refusal show the first
   line. The file stays after exit, unless the queue goes with it (sections
-  5.9 and 7.1), and its text may be stale. The lock
+  5.11 and 7.1), and its text may be stale. The lock
   itself is released by the kernel when the process ends, so there is no
   stale-lock handling.
-- The TUI holds the lock for its whole run. `asqr compact` (section 5.9)
-  and `asqr queues hide` (section 5.11) hold it for their work and
-  write `pid <pid> on <host>, running asqr compact` or `..., running asqr
-  queues hide` into the file; `prune` holds it for the few file
-  operations of removing an empty queue and writes nothing; the queue
+- The TUI holds the lock for its whole run. `asqr history compact`
+  (section 5.9) and `asqr queues hide` (section 5.11) hold it for their
+  work and write `pid <pid> on <host>, running asqr history compact` or
+  `..., running asqr queues hide` into the file; `asqr queues delete
+  --empty` holds it for the few file operations of deleting an empty
+  queue and writes nothing; the queue
   switcher and the start picker hold it to delete an empty queue
   (section 7.6) and write `..., running asqr to delete an empty queue`.
   `ask` and `status` only test it for a moment to see whether an asqr is
@@ -1079,13 +1080,13 @@ one for 200 ms. When it stays taken, the
 operation does nothing and says "the queue is busy": `ask` refuses, the
 TUI keeps the answers and shows the error as a notice, and recovery
 leaves the session to its next run. The file stays after use, like
-`lock`, until the queue goes (sections 5.9 and 7.1). A TUI of an asqr
+`lock`, until the queue goes (sections 5.11 and 7.1). A TUI of an asqr
 from before the drafts lock does not take it.
 
 Both locks follow their path (ADR 85). `flock` locks the open file, and
-`asqr prune`, an asqr that quits on an empty queue and the switcher's
-deletion remove the lock files of a queue they remove while they hold
-both locks (section 5.9). A process that took a lock checks that the
+`asqr queues delete --empty`, an asqr that quits on an empty queue and
+the switcher's deletion remove the lock files of a queue they remove
+while they hold both locks (section 5.11). A process that took a lock checks that the
 file it holds is still the one the path names, by device and inode;
 when the path names another file or none, it lets go, opens the path
 again, creating the queue's directory, and tries at once. So a process
@@ -1292,10 +1293,11 @@ it was listed needs nothing.
 
 The asqr that starts watching a queue runs the compaction for it, at the
 start and after a switch to the queue, with the queue lock it holds.
-`asqr compact` runs it for the chosen queue; `asqr compact --all` runs it
+`asqr history compact` runs it for the chosen queue; `asqr history
+compact --all` runs it
 for every named queue under the root (section 5.2), whatever `--queue` or
 `--dir` say. It takes the queue lock, trying as long as a start
-does (section 5.6) and writing `pid <pid> on <host>, running asqr compact`
+does (section 5.6) and writing `pid <pid> on <host>, running asqr history compact`
 into the lock file, so an asqr that is refused says who holds the queue,
 and skips a queue another asqr watches: for the
 chosen queue it says so on stderr and exits with 1, under `--all` it
@@ -1316,8 +1318,11 @@ read <path>: <error>`. A skipped month, a stopped sweep or a kept file
 that could not be removed makes the exit code 1. The asqr that watches
 a queue writes what it bundled, removed or left into its log instead.
 
-- `asqr prune --older-than <age>` and `asqr prune --session <ref>` (below)
-  are the only ways asqr deletes sessions and results. An age is a whole number with one unit, `d` (days), `w`
+- `asqr history prune --older-than <age>` and `asqr history delete <ref>`
+  (below) are the only ways asqr deletes sessions and results. A queue
+  that holds none is deleted by `asqr queues delete --empty`, by the asqr
+  that watches it when it quits and by `backspace` in the queue switcher
+  (section 5.11). An age is a whole number with one unit, `d` (days), `w`
   (weeks), `mo` (months of 30 days) or `y` (years of 365 days), such as
   `90d`, and at least 30 days. The units `s`, `m` and `h` are refused as
   a usage error that names `d`, `w`, `mo` and `y`, and so is an age
@@ -1340,18 +1345,18 @@ a queue writes what it bundled, removed or left into its log instead.
   files count: the temp files of a copy being written and anything else
   in `archive/files/` stay. A loose session that cannot be read is an
   error naming its file, exit code 1, and nothing is removed, as it may
-  show any kept file; this holds for the dry run as well. `archive/files/` is removed with its last
-  file. The kept files print like the entries do.
-- Without `--yes`, `prune` deletes nothing: it prints `would remove
-  <path>` for each file and queue it would delete, then `nothing was
-  removed; run again with --yes to remove these`, or `nothing to remove`.
-  It never asks. With `--yes` it deletes and prints each as `removed
-  <path>`. Deleting takes the drafts lock (section 5.6), which the
+  show any kept file; this holds for the dry run as well. `archive/files/` is removed with
+  its last file. The kept files print like the entries do.
+- Without `--yes`, `history prune` and `history delete` delete nothing:
+  each prints `would remove <path>` for each file it would delete, then
+  `nothing was removed; run again with --yes to remove these`, or
+  `nothing to remove`. It never asks. With `--yes` it deletes and prints
+  each as `removed <path>`. Deleting takes the drafts lock (section 5.6), which the
   compaction holds while it renames a bundle, so a deleted bundle does
   not come back.
-- `asqr prune --session <ref> [--yes]` removes one finished session, named
+- `asqr history delete <ref> [--yes]` removes one finished session, named
   by the REF `asqr history` prints (section 6.5) and searched as
-  `asqr replay` searches it, which cannot be combined with `--older-than`.
+  `asqr replay` searches it.
   Session ids repeat and a delete must hit exactly one entry, so the
   reference names the entry, never the id. A session can lie in two
   places, as a loose file and as an entry of the bundle of its month; both
@@ -1365,31 +1370,14 @@ a queue writes what it bundled, removed or left into its log instead.
   bundle or a loose session that cannot be read is an error, exit code 1,
   and nothing is removed. So is any bundle of the queues searched for the
   reference that cannot be read, since it may hold a second session with
-  the same reference: each is named in `error: cannot prune the session
-  while a bundle cannot be read: <error>`, for the dry run as well. Named queues that hold nothing are not removed.
-- `--results`, with or without other options, is a usage error that
-  names the new form: asqr moves
-  results older than 30 days into the archive, and `prune --older-than`
-  deletes them there with their month.
-- Drafts are never pruned.
-- `prune` also removes every named queue under the root (section 5.2)
-  that no asqr watches and that holds no file: its four directories are
-  empty or missing and nothing else lies in it. An empty `archive/files/`
-  directory counts as empty and goes with `archive/`. `lock`, `drafts.lock`
-  and `active` (section 5.11) hold no session data and do not count. It
-  takes both locks without waiting and skips a queue where either is
-  taken, removes the four directories, then `active` where it is there,
-  then the lock files while it holds them, and the queue's directory
-  last; each queue prints like a file does, as `would
-  remove <directory>` or `removed <directory>`. The default queue goes too when it holds nothing, and is
-  made again on its next use. Which queues go does not depend on
-  `--queue` or `--dir`. Without `--yes`, a queue counts as empty if
-  removing the files listed for the chosen queue would leave it empty, so
-  the list is what `--yes` removes. The asqr that quits on a named queue
-  (section 7.1) and `backspace` in the queue switcher and the start
-  picker (section 7.6) delete a queue that holds nothing by the same test
-  and in the same order, and never the default queue, a queue given by
-  `--dir` or a queue directory that is a symbolic link.
+  the same reference: each is named in `error: cannot delete the session
+  while a bundle cannot be read: <error>`, for the dry run as well.
+- `history prune` and `history delete` never delete drafts.
+- `history prune` and `history delete` leave every queue where it is, also
+  one that holds nothing afterwards (section 5.11).
+- `--json`, `--all`, `--limit` and `--since` belong to the listing and are a
+  usage error before `compact`, `prune` or `delete`: `error: --json,
+  --all, --limit and --since only apply to listing the history`.
 
 ### 5.10 Withdrawing a session
 
@@ -1451,7 +1439,7 @@ the draft is deleted. Every `asqr wait` for the session then ends, and
 - The withdrawn result stays in the outbox like any result, so `ask` of
   the same id afterwards needs `--force` (section 5.5).
 
-### 5.11 Queues in use and hiding a queue
+### 5.11 Queues in use, hiding a queue and deleting the empty ones
 
 A named queue is in use while its directory holds the file `active`,
 while a session waits in its inbox, or while an asqr watches it; the
@@ -1460,7 +1448,7 @@ queues in use: `asqr queues`, the queue switcher, the start picker and the
 count of sessions waiting in other queues (section 7). Every other
 command takes every queue under the root: `history --all`, the search of
 `replay`, the search of `wait`, `result` and `withdraw` in other queues,
-`compact --all` and `prune`.
+`history compact --all` and `queues delete --empty`.
 
 Every use of a named queue for new work writes `active` as it makes the
 queue's directories: `ask`, also with `--replaces`, under the drafts lock,
@@ -1513,8 +1501,8 @@ The second is the answer for a queue that is not in use, exit code 0.
 - A queue an asqr watches is refused: `error: queue <name> is watched by
   <holder>, tmux session <session>; switch that asqr to another queue or
   quit it first`, the tmux part where tmux still knows the holder's pane
-  (section 5.6). A queue a command holds, `asqr compact` or another
-  hiding, is busy: `error: cannot hide queue <name>: it is busy
+  (section 5.6). A queue a command holds, `asqr history compact` or
+  another hiding, is busy: `error: cannot hide queue <name>: it is busy
   (<holder>); try again in a moment`.
 - The default queue is refused: `error: the default queue cannot be
   hidden`. A name that is no queue name is a usage error with the
@@ -1540,19 +1528,48 @@ drafts lock that stays taken is `error: cannot hide queue <name>: the
 queue is busy`, and nothing changes. So an `ask` or a start on the queue
 at that moment comes either before the look, and the queue is refused,
 or after the deletion, and writes `active` again. A start refused in that
-moment names the holder as it does for `asqr compact`, and a switch or
+moment names the holder as it does for `asqr history compact`, and a switch or
 the start picker says `cannot switch to queue <name>: it is busy; try
 again in a moment` (section 7.9).
 Taking a lock makes the queue's directory (section 5.6): a queue that
-`prune` or a quitting asqr removes at the moment the hiding takes its
-locks comes back as a directory that holds only its lock files, is
-answered as hidden already, and is listed by `asqr queues --hidden`
-until the next `prune` or a quitting asqr removes it.
+`asqr queues delete --empty` or a quitting asqr deletes at the moment
+the hiding takes its locks comes back as a directory that holds only
+its lock files, is answered as hidden already, and is listed by `asqr
+queues --hidden` until `asqr queues delete --empty` or a quitting asqr
+deletes it.
+
+`asqr queues delete --empty` deletes every named queue under the root
+(section 5.2) that no asqr watches and that holds no file: its four
+directories are empty or missing and nothing else lies in it. An empty
+`archive/files/` directory counts as empty and goes with `archive/`.
+`lock`, `drafts.lock` and `active` hold no session data and do not
+count. It takes both locks without waiting and skips a queue where
+either is taken, removes the four directories, then `active` where it
+is there, then the lock files while it holds them, and the queue's
+directory last. Without `--yes` it deletes nothing: it prints `would
+delete queue <name>` for each queue, then `nothing was deleted; run
+again with --yes to delete these`, or `no queue holds nothing`. It
+never asks. With `--yes` it deletes and prints each as `deleted queue
+<name>`. The default queue goes too when it holds nothing, and is made
+again on its next use. Which queues go does not depend on `--queue` or
+`--dir`. The asqr that quits on a named queue (section 7.1) and
+`backspace` in the queue switcher and the start picker (section 7.6)
+delete a queue that holds nothing by the same test and in the same
+order, and never the default queue, a queue given by `--dir` or a
+queue directory that is a symbolic link. An error in listing or
+listing is `error: cannot delete the empty queues: <error>`. A queue
+that cannot be deleted does not stop the others: every queue deleted is
+named first, then each failure as `error: cannot delete queue <name>:
+<error>`, and any failure makes the exit code 1. A queue directory that
+is a symbolic link is skipped, the default queue's too, and what it leads
+to stays. `--json` and `--hidden` before `delete` are a usage error as
+before `hide`: `error: --json and --hidden only apply to listing the
+queues`.
 
 The queue switcher and the start picker take a queue out of the lists
 on `backspace` after a question (section 7.6), as `asqr queues hide`
 without `--force` does, and delete a queue that holds nothing instead
-(section 5.9); they never hide or delete a queue in which sessions wait.
+(above); they never hide or delete a queue in which sessions wait.
 
 A tmux session's pin of a hidden queue stays (section 7.1); the next
 `ask` or start there writes `active`.
@@ -1578,14 +1595,15 @@ watches it, and the default queue always.
 | `asqr withdraw <id> [--force]` | takes a waiting session back and prints its result, status `withdrawn` (section 5.10) |
 | `asqr status [--json] [--limit <count> \| --all] [--since <age>]` | waiting sessions (with or without a draft answer), answered sessions (results in the outbox), and the lock holder |
 | `asqr history [--json] [--all] [--limit <count>] [--since <age>]` | the finished sessions of the queue, newest first, each with the reference `asqr replay` takes (section 6.5) |
+| `asqr history compact [--all]` | bundles sessions and results older than 30 days into month bundles (section 5.9) |
+| `asqr history prune --older-than <age> [--yes]` | lists, and with `--yes` deletes, archive entries and bundles of months older than the age, with the kept files only they showed (section 5.9) |
+| `asqr history delete <ref> [--yes]` | lists, and with `--yes` deletes, one finished session by its REF, with the kept files only it showed (section 5.9) |
 | `asqr replay <ref> [--json] [--extract <dir>]` | opens a finished session read-only in the terminal UI, or with `--json` or `--extract` prints or writes it as data (section 6.5, 7.11) |
 | `asqr queues [--json] [--hidden]` | the named queues in use, or with `--hidden` the others, the sessions waiting in each and its results, and the asqr watching it (section 6.5) |
 | `asqr queues hide <name> [--force]` | takes a named queue out of the lists for new work, keeping its finished sessions; `--force` rejects the sessions waiting in it first (section 5.11) |
+| `asqr queues delete --empty [--yes]` | lists, and with `--yes` deletes, every named queue that no asqr watches and that holds nothing (section 5.11) |
 | `asqr paths [--json]` | section 5.2 |
 | `asqr validate <file>`, `asqr schema [--result]` | sections 3.4 and 3.5 |
-| `asqr compact [--all]` | bundles sessions and results older than 30 days into month bundles (section 5.9) |
-| `asqr prune --older-than <age> [--yes]` | lists, and with `--yes` deletes, archive entries and bundles of months older than the age, with the kept files only they showed (section 5.9) |
-| `asqr prune --session <ref> [--yes]` | lists, and with `--yes` deletes, one finished session by its REF, with the kept files only it showed (section 5.9) |
 | `asqr skill [<part> \| --install <dir>]` | prints the skill's core or one of its parts, or writes the skill to `<dir>/asqr/` (section 9) |
 
 `asqr --version` and `asqr -V` print the version, `asqr -h` and `asqr
@@ -1746,7 +1764,7 @@ pane (section 5.6) and tmux still knows it. A queue whose files cannot
 be read counts as empty and unwatched; the rows of the TUI's switcher
 and picker count the outbox alone; a root whose queues cannot be
 listed is a failure. On a platform without a data directory, `queues`,
-`history --all` and `compact --all` fail with exit code 1 and `error: no
+`queues delete --empty`, `history --all` and `history compact --all` fail with exit code 1 and `error: no
 platform data directory found, so there are no named queues`, and the
 search of `replay` for a reference with `error: no platform data
 directory found, so there are no queues to search`. `--queue` and
@@ -1840,6 +1858,10 @@ Open one with: asqr replay <REF>
 - A bundle that cannot be read is a `warning:` line on stderr naming it;
   the other sessions are listed and the exit code stays 0, as it does for
   `status`.
+- `asqr history compact`, `asqr history prune` and `asqr history delete`
+  clean up the finished sessions (section 5.9). `--json`, `--all`,
+  `--limit` and `--since` shape the listing alone; before one of them
+  they are a usage error.
 
 `asqr replay <ref>` opens one finished session in the screen of section
 7.11. `<ref>` is the REF `history` prints: the last 8 characters of the
@@ -2195,10 +2217,10 @@ input, it gives the terminal back, prints "error: reading the terminal's
 input: <reason>" and exits with 1.
 
 When asqr quits while it watches a named queue that holds nothing, as
-`prune` counts it (section 5.9), it deletes the queue's directory. It
+`asqr queues delete --empty` counts it (section 5.11), it deletes the queue's directory. It
 stops watching the inbox, takes the drafts lock without waiting while it
 still holds the queue lock, looks at the queue again under both, removes
-it as `prune` does and lets go of the queue lock last. A queue whose
+it as `asqr queues delete --empty` does and lets go of the queue lock last. A queue whose
 drafts lock is taken, or where anything arrived, stays, and so does a
 queue that was removed while asqr ran and made again, which another
 asqr may watch by then. This holds for `q`, `ctrl-c`, SIGTERM, SIGINT
@@ -2772,7 +2794,7 @@ Overlays and dialogs:
     switch   backspace  hide   esc/q  close`, with `backspace` as the
     next bullet says.
   - `backspace` on a queue's row deletes the queue where it held nothing
-    when the switcher looked, as `prune` counts it (section 5.9, ADR
+    when the switcher looked, as `asqr queues delete --empty` counts it (section 5.11, ADR
     114), and otherwise hides it, takes it out of the lists for new work
     (section 5.11, ADR 108), after a question. The status line asks `!
     delete queue <name>? It holds nothing.` or `! hide queue <name>? Its
@@ -3212,7 +3234,7 @@ keeps the session and shows its own notice instead.
   old queue is left behind. The third, a warning, shows where tmux
   refused the pin. The last four are errors, and asqr stays on the
   queue it watched: another asqr took the queue first; a command such as
-  `asqr compact` or `asqr queues hide` held it, which names itself in
+  `asqr history compact` or `asqr queues hide` held it, which names itself in
   the lock file (section 5.6); its directories,
   its inbox watcher or its first read failed; or the draft of a session
   of the old queue could not be saved, whose answers stay on screen.
@@ -3249,8 +3271,8 @@ keeps the session and shows its own notice instead.
   the switcher listed it; or the switcher refuses the queue, where the
   watched queue's warning says `delete it` for a queue that holds
   nothing. The errors say that another asqr took the queue, a command
-  such as `asqr compact` held it, or the deletion or the hiding failed
-  (sections 5.9 and 5.11), `<reason>` being `the queue is busy` where
+  such as `asqr history compact` held it, or the deletion or the hiding failed
+  (section 5.11), `<reason>` being `the queue is busy` where
   the drafts lock was taken.
 - A replaced session file keeps the answers that still fit (section
   5.4), while a question the person has not touched takes the new

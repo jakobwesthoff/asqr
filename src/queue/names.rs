@@ -98,7 +98,7 @@ pub enum Archived {
 pub struct ArchiveEntry {
     pub id: String,
     /// Unique per entry; its time is when the entry was archived, which is
-    /// what `asqr prune` goes by.
+    /// what `asqr history prune` goes by.
     pub ulid: Ulid,
     pub kind: Archived,
 }

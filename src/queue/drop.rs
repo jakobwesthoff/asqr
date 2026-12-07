@@ -78,9 +78,9 @@ pub fn drop_session_with(
     force: bool,
     mut gate: Gate<'_>,
 ) -> Result<Dropped, DropError> {
-    // The directories are made under the drafts lock, which `asqr prune`
-    // holds while it removes an empty queue: a drop never writes into a
-    // queue removed after it made the directories.
+    // The directories are made under the drafts lock, which `asqr queues
+    // delete --empty` holds while it deletes an empty queue: a drop never
+    // writes into a queue removed after it made the directories.
     let _lock = lock_drafts(location, gate.attempts)?;
     location.create_layout()?;
     let checked = check_drop(location, id, force)?;

@@ -10,6 +10,8 @@ Amended by [97. Delete only through prune --older-than with long units, after a 
 
 Amended by [108. Mark the queues in use and remove a queue from the lists](0108-mark-the-queues-in-use-and-remove-a-queue-from-the-lists.md)
 
+Amended by [116. Group the queue and history commands by what they act on](0116-group-the-queue-and-history-commands-by-what-they-act-on.md)
+
 Amends [5. Keep all queues under one platform data root](0005-keep-all-queues-under-one-platform-data-root.md):
 inside tmux the queue comes from the pane's tmux session
 

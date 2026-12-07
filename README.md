@@ -135,10 +135,10 @@ Finished sessions and results older than 30 days are compressed into one
 zip per queue and month, such as `archive/2026-10.zip`, by the asqr that
 starts watching the queue, and compaction removes the loose copies the zip
 holds and the kept copies of files no finished session shows any more.
-`asqr compact` does it by hand. Only `asqr prune` deletes sessions
-and results: `asqr prune --older-than 90d` lists what lies in months older
-than that, and the named queues that hold nothing, and removes them only
-with `--yes`.
+`asqr history compact` does it by hand. `asqr history prune --older-than
+90d` lists what lies in months older than that and deletes it only with
+`--yes`; `asqr history delete <ref>` does the same for one finished
+session.
 
 Inside tmux, asqr and the agents in the same tmux session use one queue
 without any setup: the one asqr pinned in the session, at first the one
@@ -148,7 +148,9 @@ apart. `asqr --queue <name>` in a session pins another queue there.
 sessions and the asqr watching each, with that asqr's tmux session.
 `asqr queues hide <name>` takes a queue out of that list and keeps its
 history; the next session asked into it brings it back, and `asqr queues
---hidden` lists the hidden ones. `asqr history` lists the
+--hidden` lists the hidden ones. `asqr queues delete --empty` lists
+the queues that hold nothing and, with `--yes`, deletes them. `asqr
+history` lists the
 finished sessions of a queue, newest first, each with a reference;
 `--all` lists every queue under the data directory, and next to `--queue`
 or `--dir` every finished session of that queue. `asqr replay <ref>`

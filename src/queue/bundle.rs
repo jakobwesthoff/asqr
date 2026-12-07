@@ -27,8 +27,8 @@
 //!
 //! A bundle is never appended to in place. [`prepare_bundle`] writes a new
 //! file beside the old one without any lock, [`PreparedBundle::still_current`]
-//! and [`PreparedBundle::commit`] run under the drafts lock, so a `prune`
-//! that deleted the bundle in between is noticed and the bundle does not
+//! and [`PreparedBundle::commit`] run under the drafts lock, so a `history
+//! prune` that deleted the bundle in between is noticed and the bundle does not
 //! come back. A temp file `.asqr-*.tmp` older than 24 hours is stale; only
 //! the compaction deletes those, as the temp file of a writer in progress
 //! is seconds old.
@@ -748,9 +748,9 @@ impl PreparedBundle {
         &self.outcomes
     }
 
-    /// Whether the bundle file is still the one the new bundle was built
-    /// from: the same length and modification time, or still absent. The
-    /// caller holds the drafts lock, as a `prune` deletes bundles under it.
+    /// Whether the bundle file is still the one the new bundle was built from:
+    /// the same length and modification time, or still absent. The caller holds
+    /// the drafts lock, as `history prune` deletes bundles under it.
     pub fn still_current(&self) -> io::Result<bool> {
         Ok(stamp(&self.target)? == self.seen)
     }

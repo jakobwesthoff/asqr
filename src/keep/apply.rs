@@ -67,9 +67,9 @@ pub enum Kept {
 /// drafts lock is taken, so a test can change the queue at that moment.
 ///
 /// The copies are written as temp files first. Under the drafts lock, which
-/// the prune and the compaction also take, the archived file must still
-/// hold exactly the bytes it was archived with; then the copies take their
-/// names and the recording replaces the archived file by one rename.
+/// `history prune`, `history delete` and the compaction also take, the archived
+/// file must still hold exactly the bytes it was archived with; then the copies
+/// take their names and the recording replaces the archived file by one rename.
 ///
 /// The session itself is never at risk: until the rename it stays plain.
 /// A failing step removes the copies this job placed. A process that exits

@@ -40,13 +40,13 @@ of the lists
 
 ## Decision
 
-- An asqr that quits while it watches a named queue deletes the
-  queue's directory when the queue holds nothing, as `prune` counts it.
-  It stops watching the inbox, takes the drafts lock without waiting
-  while it still holds the queue lock, looks at the queue again under
-  both, removes it in `prune`'s order and lets go of the queue lock
-  last. A queue whose drafts lock is taken, or where anything arrived,
-  stays.
+- An asqr that quits while it watches a named queue deletes the queue's
+  directory when the queue holds nothing, as `asqr queues delete
+  --empty` counts it. It stops watching the inbox, takes the drafts lock
+  without waiting while it still holds the queue lock, looks at the
+  queue again under both, removes it in the order of `asqr queues delete
+  --empty` and lets go of the queue lock last. A queue whose drafts lock
+  is taken, or where anything arrived, stays.
 - This holds for `q`, `ctrl-c`, SIGTERM, SIGINT and SIGHUP and for the
   terminal's input ending, on the first-start screen as in the run. It
   does not hold for a panic or SIGKILL, nor where asqr fails to start,
@@ -75,8 +75,8 @@ of the lists
   tmux session's pin of a deleted queue stays, and the next `ask` or
   start makes the queue again.
 - A queue with history stays on disk where it is. asqr deletes no
-  finished session, result, draft or bundle on its own; `asqr prune`
-  stays the way to delete those.
+  finished session, result, draft or bundle on its own; `asqr history
+  prune` and `asqr history delete` stay the ways to delete those.
 - No command changes with this decision.
 
 Rejected: deleting an empty queue when the switcher leaves it; moving a

@@ -9,7 +9,7 @@
 //! use makes the queue again.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use thiserror::Error;
 
@@ -38,8 +38,8 @@ pub enum DeleteEmptyError {
     Link,
 
     /// Another process holds the queue lock (`backspace` only): an asqr
-    /// watching it, or a command such as `asqr compact`, whose holder text
-    /// names it.
+    /// watching it, or a command such as `asqr history compact`, whose holder
+    /// text names it.
     #[error("the queue is held ({})", .0.text)]
     Held(Holder),
 
@@ -61,7 +61,7 @@ pub const EMPTY_DELETION_PURPOSE: &str = "asqr to delete an empty queue";
 /// Whether the queue at `location` holds nothing but its lock files and
 /// `active`, as [`delete_empty_queues`] counts it.
 pub fn holds_nothing_now(location: &QueueLocation) -> io::Result<bool> {
-    holds_nothing(location, &[])
+    holds_nothing(location)
 }
 
 /// Deletes `location`, the queue this process watches and holds `lock` of,
@@ -91,10 +91,9 @@ pub fn delete_empty_queue(location: &QueueLocation) -> Result<(), DeleteEmptyErr
 ///
 /// The queue lock is tried as long as a start tries it, since the look of
 /// another asqr or of `asqr status` holds a shared lock for a moment and a
-/// single attempt would read it as a watcher. Taking the lock makes the
-/// queue's directory where `prune` removed it after the check above; the
-/// queue then holds nothing and is deleted again, which is what the person
-/// asked for.
+/// single attempt would read it as a watcher. Taking the lock makes the queue's
+/// directory where another deletion removed it after the check above; the queue
+/// then holds nothing and is deleted again, which is what the person asked for.
 fn delete_empty_queue_waiting(
     location: &QueueLocation,
     wait: &mut dyn FnMut(),
@@ -144,7 +143,7 @@ fn delete_under_locks(location: &QueueLocation, queue: QueueLock) -> Result<(), 
         }
         Err(error) => return Err(error.into()),
     };
-    if !holds_nothing(location, &[])? {
+    if !holds_nothing(location)? {
         return Err(DeleteEmptyError::NotEmpty);
     }
     remove_empty_queue_files(location).map_err(removal_failed)?;
@@ -168,44 +167,64 @@ fn removal_failed(error: io::Error) -> DeleteEmptyError {
     }
 }
 
-/// Removes every named queue under `root` that no asqr watches and that
+/// What [`delete_empty_queues`] did.
+#[derive(Debug, Default)]
+pub struct EmptyQueues {
+    /// The queues deleted, or with `remove` unset the ones that would be.
+    pub deleted: Vec<QueueLocation>,
+    /// The queues that held nothing and could not be deleted, each with
+    /// why.
+    pub failed: Vec<(QueueLocation, io::Error)>,
+}
+
+/// Deletes every named queue under `root` that no asqr watches and that
 /// holds no file, or only lists them when `remove` is not set, and
-/// returns their directories. Files in `also_gone` count as removed. A
-/// queue's lock files, `lock` and `drafts.lock`, and its `active` marker
-/// hold no session data and do not count. A queue that cannot be locked at
-/// once, or holds anything, stays.
+/// returns them (`asqr queues delete --empty`). A queue's lock files,
+/// `lock` and `drafts.lock`, and its `active` marker hold no session data
+/// and do not count. A queue that cannot be locked at once, or holds
+/// anything, stays.
 ///
 /// Both locks are held while the queue goes, and the lock files are
 /// removed while they are held, so a process that waits on one finds its
 /// file gone and takes the lock anew on a fresh queue (ADR 85).
-pub fn delete_empty_queues(
-    root: &Path,
-    remove: bool,
-    also_gone: &[PathBuf],
-) -> io::Result<Vec<PathBuf>> {
-    let mut deleted = Vec::new();
+pub fn delete_empty_queues(root: &Path, remove: bool) -> io::Result<EmptyQueues> {
+    let mut found = EmptyQueues::default();
     for summary in list_queues(root)? {
         let location = summary.location;
-        // The default queue is listed before its first use. A watched
-        // queue is skipped by its lock below.
-        if !location.dir().is_dir() {
-            continue;
+        // A queue that fails is named and the others go on: one unreadable
+        // queue must not keep the person from deleting the rest.
+        match delete_one_if_empty(&location, remove) {
+            Ok(true) => found.deleted.push(location),
+            Ok(false) => {}
+            Err(error) => found.failed.push((location, error)),
         }
-        let Some(_instance) = try_lock_queue(&location)? else {
-            continue;
-        };
-        let Ok(_drafts) = lock_drafts(&location, 1) else {
-            continue;
-        };
-        if !holds_nothing(&location, also_gone)? {
-            continue;
-        }
-        if remove {
-            remove_empty_queue_files(&location)?;
-        }
-        deleted.push(location.dir().to_path_buf());
     }
-    Ok(deleted)
+    Ok(found)
+}
+
+/// Deletes the queue at `location` where it is a real directory that no
+/// asqr watches and that holds nothing, or only says it would. Whether it
+/// went, or would.
+fn delete_one_if_empty(location: &QueueLocation, remove: bool) -> io::Result<bool> {
+    // The default queue is listed before its first use. A link is no queue
+    // directory, wherever it leads: opening it would follow it into
+    // another directory. A watched queue is skipped by its lock below.
+    if !std::fs::symlink_metadata(location.dir()).is_ok_and(|metadata| metadata.is_dir()) {
+        return Ok(false);
+    }
+    let Some(_instance) = try_lock_queue(location)? else {
+        return Ok(false);
+    };
+    let Ok(_drafts) = lock_drafts(location, 1) else {
+        return Ok(false);
+    };
+    if !holds_nothing(location)? {
+        return Ok(false);
+    }
+    if remove {
+        remove_empty_queue_files(location)?;
+    }
+    Ok(true)
 }
 
 /// Removes the queue at `location`, which holds nothing and whose two
@@ -232,9 +251,8 @@ fn remove_empty_queue_files(location: &QueueLocation) -> io::Result<()> {
 
 /// Whether the queue at `location` holds no file but its lock files and
 /// its `active` marker: its four directories are empty or missing, and
-/// nothing else lies beside them. The files in `also_gone` count as removed: a dry run asks as if
-/// the files it lists were gone already.
-fn holds_nothing(location: &QueueLocation, also_gone: &[PathBuf]) -> io::Result<bool> {
+/// nothing else lies beside them.
+fn holds_nothing(location: &QueueLocation) -> io::Result<bool> {
     let layout = ["inbox", "outbox", "drafts", "archive"];
     for entry in entries_if_present(location.dir())? {
         let name = entry.file_name();
@@ -244,9 +262,7 @@ fn holds_nothing(location: &QueueLocation, also_gone: &[PathBuf]) -> io::Result<
             && entries_if_present(&entry.path())?.iter().try_fold(
                 true,
                 |all, inside| -> io::Result<bool> {
-                    Ok(all
-                        && (also_gone.contains(&inside.path())
-                            || is_empty_kept_dir(location, inside)?))
+                    Ok(all && is_empty_kept_dir(location, inside)?)
                 },
             )?;
         if !empty_dir && !matches!(name, "lock" | "drafts.lock" | "active") {
@@ -267,7 +283,7 @@ fn is_empty_kept_dir(location: &QueueLocation, entry: &std::fs::DirEntry) -> io:
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use super::*;
     use crate::queue::{drop_session, lock_queue, try_lock_queue};
@@ -683,14 +699,74 @@ mod tests {
         path
     }
 
+    /// Whether the tests run as root, which deletes in a directory whatever
+    /// its mode, so a test that needs a refusal cannot make one.
+    fn running_as_root() -> bool {
+        let root = rustix::process::geteuid().is_root();
+        if root {
+            eprintln!("skipped: root writes wherever it likes");
+        }
+        root
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_named_default_to_an_empty_directory_is_skipped_and_its_target_stays() {
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let target = QueueLocation::at(scratch.path().join("elsewhere"));
+        target.create_layout().expect("layout");
+        fs::create_dir_all(scratch.path().join("queues")).expect("queues dir");
+        std::os::unix::fs::symlink(target.dir(), scratch.path().join("queues/default"))
+            .expect("symlink");
+        let stray = used(scratch.path(), "asqr-todo");
+
+        let found = delete_empty_queues(scratch.path(), true).expect("goes on");
+
+        assert!(target.inbox().is_dir(), "the link's target is untouched");
+        assert!(target.lock_file().exists() || target.dir().is_dir());
+        assert_eq!(
+            found.deleted,
+            std::slice::from_ref(&stray),
+            "the run goes on"
+        );
+        assert!(found.failed.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_queue_that_cannot_be_deleted_does_not_stop_the_others() {
+        use std::os::unix::fs::PermissionsExt;
+
+        if running_as_root() {
+            return;
+        }
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let first = used(scratch.path(), "a-first");
+        let stuck = used(scratch.path(), "b-stuck");
+        let last = used(scratch.path(), "c-last");
+        fs::set_permissions(stuck.dir(), fs::Permissions::from_mode(0o500)).expect("read-only");
+
+        let found = delete_empty_queues(scratch.path(), true);
+        fs::set_permissions(stuck.dir(), fs::Permissions::from_mode(0o755)).expect("writable");
+
+        let found = found.expect("goes on past a queue it cannot delete");
+        assert_eq!(found.deleted, [first.clone(), last.clone()]);
+        assert!(!first.dir().exists() && !last.dir().exists());
+        assert_eq!(found.failed.len(), 1);
+        assert_eq!(found.failed[0].0, stuck);
+        assert!(stuck.dir().is_dir());
+    }
+
     #[test]
     fn deletes_a_queue_that_holds_nothing() {
         let scratch = tempfile::tempdir().expect("temp dir");
         let stray = used(scratch.path(), "asqr-todo");
 
-        let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        let deleted = delete_empty_queues(scratch.path(), true)
+            .expect("deletes")
+            .deleted;
 
-        assert_eq!(deleted, [stray.dir().to_path_buf()]);
+        assert_eq!(deleted, std::slice::from_ref(&stray));
         assert!(!stray.dir().exists());
     }
 
@@ -700,9 +776,11 @@ mod tests {
         let stray = used(scratch.path(), "asqr-todo");
         assert!(stray.active_marker().is_file(), "a use marks the queue");
 
-        let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        let deleted = delete_empty_queues(scratch.path(), true)
+            .expect("deletes")
+            .deleted;
 
-        assert_eq!(deleted, [stray.dir().to_path_buf()]);
+        assert_eq!(deleted, std::slice::from_ref(&stray));
         assert!(!stray.dir().exists());
     }
 
@@ -712,9 +790,11 @@ mod tests {
         let stray = used(scratch.path(), "asqr-todo");
         fs::remove_file(stray.active_marker()).expect("hidden");
 
-        let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        let deleted = delete_empty_queues(scratch.path(), true)
+            .expect("deletes")
+            .deleted;
 
-        assert_eq!(deleted, [stray.dir().to_path_buf()]);
+        assert_eq!(deleted, std::slice::from_ref(&stray));
         assert!(!stray.dir().exists());
     }
 
@@ -725,9 +805,11 @@ mod tests {
         fs::remove_file(old.active_marker()).expect("hidden");
         let archived = archive_file(&old, "a.01M6BG39EPAPHYHPJX7F8YBCMZ.json");
 
-        let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        let deleted = delete_empty_queues(scratch.path(), true)
+            .expect("deletes")
+            .deleted;
 
-        assert_eq!(deleted, Vec::<PathBuf>::new());
+        assert_eq!(deleted, Vec::<QueueLocation>::new());
         assert!(archived.is_file());
     }
 
@@ -736,25 +818,12 @@ mod tests {
         let scratch = tempfile::tempdir().expect("temp dir");
         let stray = used(scratch.path(), "asqr-todo");
 
-        let listed = delete_empty_queues(scratch.path(), false, &[]).expect("lists");
+        let listed = delete_empty_queues(scratch.path(), false)
+            .expect("lists")
+            .deleted;
 
-        assert_eq!(listed, [stray.dir().to_path_buf()]);
+        assert_eq!(listed, std::slice::from_ref(&stray));
         assert!(stray.inbox().is_dir());
-    }
-
-    #[test]
-    fn a_dry_run_lists_a_queue_the_listed_paths_would_leave_empty() {
-        let scratch = tempfile::tempdir().expect("temp dir");
-        let work = used(scratch.path(), "work");
-        let old = archive_file(&work, "old");
-        let other = used(scratch.path(), "other");
-        let kept = archive_file(&other, "kept");
-
-        let listed =
-            delete_empty_queues(scratch.path(), false, std::slice::from_ref(&old)).expect("lists");
-
-        assert_eq!(listed, [work.dir().to_path_buf()]);
-        assert!(old.exists() && kept.exists(), "a dry run removes nothing");
     }
 
     #[test]
@@ -763,9 +832,11 @@ mod tests {
         let stray = used(scratch.path(), "asqr-todo");
         fs::create_dir(stray.kept_files()).expect("files directory");
 
-        let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        let deleted = delete_empty_queues(scratch.path(), true)
+            .expect("deletes")
+            .deleted;
 
-        assert_eq!(deleted, [stray.dir().to_path_buf()]);
+        assert_eq!(deleted, std::slice::from_ref(&stray));
         assert!(!stray.dir().exists());
     }
 
@@ -776,9 +847,11 @@ mod tests {
         fs::create_dir(work.kept_files()).expect("files directory");
         fs::write(work.kept_files().join("left.webp"), "").expect("written");
 
-        let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        let deleted = delete_empty_queues(scratch.path(), true)
+            .expect("deletes")
+            .deleted;
 
-        assert_eq!(deleted, Vec::<PathBuf>::new());
+        assert_eq!(deleted, Vec::<QueueLocation>::new());
     }
 
     #[test]
@@ -789,9 +862,11 @@ mod tests {
             let file = location.dir().join(place).join("left.json");
             fs::write(&file, "{}").expect("written");
 
-            let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+            let deleted = delete_empty_queues(scratch.path(), true)
+                .expect("deletes")
+                .deleted;
 
-            assert_eq!(deleted, Vec::<PathBuf>::new(), "a file in {place}");
+            assert_eq!(deleted, Vec::<QueueLocation>::new(), "a file in {place}");
             fs::remove_file(&file).expect("removed again");
         }
     }
@@ -802,9 +877,11 @@ mod tests {
         let watched = used(scratch.path(), "work");
         let _held = crate::queue::lock_queue(&watched, None).expect("locks");
 
-        let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        let deleted = delete_empty_queues(scratch.path(), true)
+            .expect("deletes")
+            .deleted;
 
-        assert_eq!(deleted, Vec::<PathBuf>::new());
+        assert_eq!(deleted, Vec::<QueueLocation>::new());
         assert!(watched.inbox().is_dir());
     }
 
@@ -814,9 +891,11 @@ mod tests {
         let busy = used(scratch.path(), "work");
         let _held = lock_drafts(&busy, 1).expect("locks");
 
-        let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        let deleted = delete_empty_queues(scratch.path(), true)
+            .expect("deletes")
+            .deleted;
 
-        assert_eq!(deleted, Vec::<PathBuf>::new());
+        assert_eq!(deleted, Vec::<QueueLocation>::new());
         assert!(busy.inbox().is_dir());
     }
 
@@ -824,9 +903,11 @@ mod tests {
     fn the_default_queue_before_its_first_use_is_no_deleted_queue() {
         let scratch = tempfile::tempdir().expect("temp dir");
 
-        let deleted = delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        let deleted = delete_empty_queues(scratch.path(), true)
+            .expect("deletes")
+            .deleted;
 
-        assert_eq!(deleted, Vec::<PathBuf>::new());
+        assert_eq!(deleted, Vec::<QueueLocation>::new());
         assert!(!scratch.path().join("queues").exists(), "nothing made");
     }
 
@@ -834,7 +915,7 @@ mod tests {
     fn a_drop_after_the_deletion_makes_the_queue_again() {
         let scratch = tempfile::tempdir().expect("temp dir");
         let location = used(scratch.path(), "work");
-        delete_empty_queues(scratch.path(), true, &[]).expect("deletes");
+        delete_empty_queues(scratch.path(), true).expect("deletes");
 
         crate::queue::drop_session(&location, "batch", b"{}", false).expect("dropped");
 

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `asqr compact` is `asqr history compact`, `asqr prune --older-than` is
+  `asqr history prune --older-than`, and `asqr prune --session <ref>` is
+  `asqr history delete <ref>`; `asqr compact` and `asqr prune` are
+  unknown commands now. `asqr prune` also deleted the named queues that
+  hold nothing, and `asqr history prune` does not any more: `asqr queues
+  delete --empty` does, and without `--yes` it lists the queues by name
+  where `asqr prune` counted the files it would remove.
 - `asqr queues remove` is `asqr queues hide`, and `asqr queues --removed`
   is `asqr queues --hidden`; the old forms are unknown commands now. The
   queue switcher and the start picker say `hide` where they said
@@ -19,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   holds nothing but its lock files and `active`: no session, result,
   draft or archive entry. A queue made by starting asqr in a tmux session
   and never used no longer stays in `asqr queues`, the queue switcher and
-  the start picker until `asqr prune --yes`. The default queue, a queue
+  the start picker until `asqr prune --older-than <age> --yes`. The default queue, a queue
   given by `--dir` and a queue directory that is a symbolic link stay, and
   so does a queue the switcher leaves.
 - `backspace` in the queue switcher and the start picker deletes a queue
@@ -29,16 +36,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   dim where the switcher refuses it, and a bar too narrow for every hint
   leaves `esc/q  close` (`q  quit` in the picker) out before it.
 - The compaction, which runs when asqr starts watching or switches to a
-  queue and on `asqr compact`, removes the kept files in
+  queue and on `asqr history compact`, removes the kept files in
   `archive/files/` that no finished session shows any more, once they
   were last written more than 24 hours ago. asqr leaves such files
   behind when it exits while it keeps a session's files; before, they
-  stayed until `asqr prune --older-than` aged them out. `asqr compact`
+  stayed until `asqr prune --older-than` aged them out. `asqr history compact`
   prints each as `files/<name>: removed, no session shows it`, and the
   loose copies whose bundles hold them as one line, `files: <n> loose
   copies removed, their bundles hold them`. A finished session or a
   bundle that cannot be read leaves every loose kept file in place, and
-  `asqr compact` names it and exits with 1.
+  `asqr history compact` names it and exits with 1.
 
 ### Fixed
 

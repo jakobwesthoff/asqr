@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! `asqr compact` (spec section 5.9).
+//! `asqr history compact` (spec section 5.9).
 
 mod common;
 
@@ -54,7 +54,10 @@ fn compact_prints_what_it_bundled() {
     loose(&location, "older", 40);
     let young = loose(&location, "young", 2);
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let printed = stdout(&output);
@@ -69,7 +72,10 @@ fn compact_with_nothing_due_says_so() {
     let location = directory(&sandbox);
     loose(&location, "young", 2);
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(stdout(&output), "nothing to compact\n");
@@ -82,7 +88,10 @@ fn compact_on_a_watched_queue_skips_it_and_fails() {
     let old = loose(&location, "old", 40);
     let _watching = lock_queue(&location, None).expect("locked");
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
@@ -97,7 +106,10 @@ fn compact_on_a_watched_queue_skips_it_and_fails() {
 fn compact_on_a_missing_queue_creates_nothing() {
     let sandbox = Sandbox::new();
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(stdout(&output), "nothing to compact\n");
@@ -115,7 +127,7 @@ fn compact_all_covers_every_named_queue_and_skips_watched_ones() {
 
     let output = sandbox
         .asqr()
-        .args(["compact", "--all"])
+        .args(["history", "compact", "--all"])
         .output()
         .expect("runs");
 
@@ -145,7 +157,7 @@ fn compact_all_does_not_create_the_unused_default_queue() {
 
     let output = sandbox
         .asqr()
-        .args(["compact", "--all"])
+        .args(["history", "compact", "--all"])
         .output()
         .expect("runs");
 
@@ -177,7 +189,10 @@ fn compact_names_a_result_that_waits_for_recovery() {
         .expect("mtime set");
     std::fs::write(location.inbox().join("done.json"), "{}").expect("written");
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(0));
     assert!(
@@ -196,7 +211,10 @@ fn compact_skips_a_month_whose_bundle_cannot_be_read_and_fails() {
     let month = month_of(40);
     std::fs::write(location.archive().join(format!("{month}.zip")), "garbage").expect("written");
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
@@ -217,7 +235,10 @@ fn compact_fails_when_the_archive_cannot_be_listed() {
     std::fs::set_permissions(location.archive(), std::fs::Permissions::from_mode(0o000))
         .expect("permissions change");
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     std::fs::set_permissions(location.archive(), std::fs::Permissions::from_mode(0o755))
         .expect("permissions back");
@@ -236,7 +257,10 @@ fn compact_fails_when_the_queue_cannot_be_locked() {
     // A directory where the lock file belongs.
     std::fs::create_dir(location.lock_file()).expect("created");
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
@@ -254,7 +278,7 @@ fn compact_all_with_nothing_due_says_so() {
 
     let output = sandbox
         .asqr()
-        .args(["compact", "--all"])
+        .args(["history", "compact", "--all"])
         .output()
         .expect("runs");
 
@@ -272,7 +296,7 @@ fn compact_all_fails_when_a_queue_has_a_bundle_it_cannot_read() {
 
     let output = sandbox
         .asqr()
-        .args(["compact", "--all"])
+        .args(["history", "compact", "--all"])
         .output()
         .expect("runs");
 
@@ -292,7 +316,7 @@ fn compact_all_fails_when_a_queue_cannot_be_locked() {
 
     let output = sandbox
         .asqr()
-        .args(["compact", "--all"])
+        .args(["history", "compact", "--all"])
         .output()
         .expect("runs");
 
@@ -321,7 +345,7 @@ fn compact_all_fails_when_the_queues_cannot_be_listed() {
 
     let output = sandbox
         .asqr()
-        .args(["compact", "--all"])
+        .args(["history", "compact", "--all"])
         .output()
         .expect("runs");
 
@@ -358,7 +382,10 @@ fn compact_removes_and_names_a_kept_file_no_session_shows() {
     let old = kept_file(&location, b"old orphan", "webp", 48);
     let young = kept_file(&location, b"young orphan", "webp", 1);
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(
@@ -382,7 +409,10 @@ fn compact_counts_the_loose_copies_its_bundles_hold() {
     });
     std::fs::write(&session, shown.to_string()).expect("written");
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let printed = stdout(&output);
@@ -411,7 +441,10 @@ fn compact_stops_the_sweep_at_an_unreadable_session_and_fails() {
     std::fs::set_permissions(&young, std::fs::Permissions::from_mode(0o000))
         .expect("permissions change");
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     std::fs::set_permissions(&young, std::fs::Permissions::from_mode(0o644))
         .expect("permissions back");
@@ -432,7 +465,7 @@ fn compact_all_names_a_removed_kept_file_with_its_queue() {
 
     let output = sandbox
         .asqr()
-        .args(["compact", "--all"])
+        .args(["history", "compact", "--all"])
         .output()
         .expect("runs");
 
@@ -464,7 +497,10 @@ fn compact_counts_several_loose_copies_its_bundles_hold() {
     });
     std::fs::write(&session, shown.to_string()).expect("written");
 
-    let output = sandbox.asqr_in_queue(&["compact"]).output().expect("runs");
+    let output = sandbox
+        .asqr_in_queue(&["history", "compact"])
+        .output()
+        .expect("runs");
 
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert!(

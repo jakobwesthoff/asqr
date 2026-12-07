@@ -4,7 +4,7 @@
 
 //! The finished sessions of a queue (spec section 5.1): the list `asqr
 //! history` prints and the reference by which `asqr replay` and `asqr
-//! prune --session` name one of them.
+//! history delete` name one of them.
 
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
@@ -529,10 +529,10 @@ pub struct Resolved {
 /// The characters of a ULID.
 const CROCKFORD: &str = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-/// Finds the entry `text` names in the default queue and every named
-/// queue under `root`, where there is one, and in `extra`, a queue given as a directory. The
-/// ULID is part of the name of a file or bundle entry, so no content is
-/// read.
+/// Finds the entry `text` names in the default queue and every named queue
+/// under `root`, where there is one, and in `extra`, a queue given as a
+/// directory. The ULID is part of the name of a file or bundle entry, so no
+/// content is read.
 pub fn resolve_reference(
     root: Option<&Path>,
     extra: Option<&QueueLocation>,

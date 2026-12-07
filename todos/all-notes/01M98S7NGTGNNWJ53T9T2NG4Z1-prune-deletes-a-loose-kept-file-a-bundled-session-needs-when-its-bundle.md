@@ -7,7 +7,7 @@ origin: review
 # Prune deletes a loose kept file a bundled session needs when its bundle cannot be read
 
 Found in the 2026-12-07 code review of the kept-file sweep (ADR 0115).
-`asqr prune --older-than` keeps a loose kept file only while it knows a
+`asqr history prune --older-than` keeps a loose kept file only while it knows a
 session needs it. Whatever a bundle it cannot read says counts as
 nothing, so prune can delete the only copy of a file that a session
 bundled without it still shows.

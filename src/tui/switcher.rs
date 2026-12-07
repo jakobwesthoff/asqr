@@ -41,7 +41,8 @@ pub struct QueueRow {
     /// Whether this asqr watches it.
     pub watched: bool,
     /// Whether it held nothing but its lock files and `active` when the
-    /// switcher looked, as `asqr prune` counts it (spec section 5.9).
+    /// switcher looked, as `asqr queues delete --empty` counts it (spec
+    /// section 5.11).
     pub empty: bool,
 }
 

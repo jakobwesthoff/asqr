@@ -2,8 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Cleaning up on request (spec section 5.9). asqr deletes nothing on its
-//! own apart from drafts, so the archive grows until `asqr prune` runs.
+//! Cleaning up on request (spec section 5.9). asqr deletes nothing on its own
+//! apart from drafts, so the archive grows until `asqr history prune` or `asqr
+//! history delete` runs.
 
 use std::collections::HashSet;
 use std::io;
@@ -206,7 +207,7 @@ fn remove_kept_dir_if_empty(location: &QueueLocation) -> io::Result<()> {
     }
 }
 
-/// What `prune --session` removes or would remove.
+/// What `history delete` removes or would remove.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Removal {
     /// A file of the archive.
@@ -223,7 +224,7 @@ pub enum Removal {
 /// both go. The kept files go that no other session of the same place
 /// shows: loose copies that no other loose session shows, and the `files/`
 /// entries of the bundle that no other session of it shows. The result of
-/// the session stays, as `prune --older-than` removes results with their
+/// the session stays, as `history prune` removes results with their
 /// month.
 ///
 /// Removing takes the drafts lock once for everything, so no compaction

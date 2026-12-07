@@ -67,7 +67,7 @@ pub enum HideError {
     Link,
 
     /// Another process holds the queue lock: an asqr watching the queue,
-    /// or a command such as `asqr compact`, whose holder text says so.
+    /// or a command such as `asqr history compact`, whose holder text says so.
     #[error("the queue is held ({})", .0.text)]
     Held(Holder),
 
@@ -154,8 +154,8 @@ pub fn hide_queue_with(
     // marker, so an `ask` (drafts lock) or an asqr that starts on the queue
     // (queue lock) comes either before the look and is seen, or after the
     // deletion and writes the marker again. Taking a lock makes the queue's
-    // directory where `prune` or a quitting asqr deleted it in between; it
-    // then holds nothing and is answered as hidden already.
+    // directory where `asqr queues delete --empty` or a quitting asqr deleted
+    // it in between; it then holds nothing and is answered as hidden already.
     let _queue = match lock_queue_for(location, LOCK_ATTEMPTS, HIDING_PURPOSE) {
         Ok(lock) => lock,
         Err(LockError::Held(holder)) => return Err(HideError::Held(holder)),

@@ -38,17 +38,18 @@ longer stays until `prune` ages it out
 
 ## Decision
 
-- A kept file that no session shows is no data any session can
-  replay. A file a session shows stays, whatever its size, and
-  finished sessions are still deleted only by `asqr prune`.
-- At the end of the compaction, one sweep removes every loose kept
-  file that no session needs. A loose session needs a file it names; a
+- A kept file that no session shows is no data any session can replay. A
+  file a session shows stays, whatever its size, and finished sessions
+  are still deleted only by `asqr history prune` and `asqr history
+  delete`.
+- At the end of the compaction, one sweep removes every loose kept file
+  that no session needs. A loose session needs a file it names; a
   session in a month bundle needs it unless that bundle holds a copy
   that hashes to the name. A session names a file through the `path`
-  asqr records, or anywhere in its bytes as `files/<name>`, so a place
-  a later format adds and a session that is no JSON keep their files
-  too. A longer name that starts with the same text matches as well,
-  which only keeps more.
+  asqr records, or anywhere in its bytes as `files/<name>`, so a place a
+  later format adds and a session that is no JSON keep their files too.
+  A longer name that starts with the same text matches as well, which
+  only keeps more.
 - The sweep replaces the removal after each month's rename, so one
   rule decides for every loose kept file. A copy written less than 24
   hours ago waits a day after its sessions are bundled, and a bundle
@@ -61,15 +62,16 @@ longer stays until `prune` ages it out
 - Only regular files whose name has the form `<64 lowercase
   hex>.<1 to 8 of a-z0-9>` count. Temp files, other names, directories
   and links stay, and so do the `files/` entries of a bundle, which
-  only `asqr prune` removes.
+  only `asqr history prune` and `asqr history delete` remove.
 - The sweep reads the bundles before it takes the drafts lock, and no
-  bundle read and no hashing happen under it, so no keep job waits
-  long enough to give up. That is safe because what the bundles need
-  only shrinks while the compaction holds the queue lock: no other
-  compaction adds entries, and `prune` drops only bundles, sessions
-  and the files no other session of a bundle names through its recorded
-  `path`; the search of the raw bytes only keeps more. A file that was
-  never judged against the bundles is never removed.
+  bundle read and no hashing happen under it, so no keep job waits long
+  enough to give up. That is safe because what the bundles need only
+  shrinks while the compaction holds the queue lock: no other compaction
+  adds entries, and `asqr history prune` and `asqr history delete` drop
+  only bundles, sessions and the files no other session of a bundle
+  names through its recorded `path`; the search of the raw bytes only
+  keeps more. A file that was never judged against the bundles is never
+  removed.
 - Under one hold of the drafts lock, the sweep lists `archive/files/`
   and reads the loose sessions again, then removes. The worker places
   copies and writes the recording that shows them under the same
@@ -81,19 +83,19 @@ longer stays until `prune` ages it out
   read, or that is a link to nothing, may name any file, so the sweep then removes nothing in that
   queue, and neither does it when the drafts lock stays taken. A
   bundle that is gone since the sweep listed it needs nothing.
-- `asqr compact` prints, after the bundles, `files: <n> loose copies
-  removed, their bundles hold them` for the copies a bundle holds, and
-  `files/<sha256>.<ext>: removed, no session shows it` for each copy
-  no session shows, behind `<queue>: ` under `--all`. A sweep that
-  stopped prints `skipped: loose kept files stay: <reason>` and makes
-  the exit code 1, as a skipped month does. The asqr that watches a
-  queue logs the same.
-- `asqr prune --older-than` keeps its rule for kept files no session
+- `asqr history compact` prints, after the bundles, `files: <n> loose
+  copies removed, their bundles hold them` for the copies a bundle
+  holds, and `files/<sha256>.<ext>: removed, no session shows it` for
+  each copy no session shows, behind `<queue>: ` under `--all`. A sweep
+  that stopped prints `skipped: loose kept files stay: <reason>` and
+  makes the exit code 1, as a skipped month does. The asqr that watches
+  a queue logs the same.
+- `asqr history prune` keeps its rule for kept files no session
   shows.
 
-Rejected: leaving files no session shows to `asqr prune --older-than`;
+Rejected: leaving files no session shows to `asqr history prune`;
 deleting kept files that sessions show because of their size;
-deleting old finished sessions without `asqr prune`; keeping the
+deleting old finished sessions without `asqr history prune`; keeping the
 removal after each month's rename beside the sweep; counting a bundle
 that cannot be read as needing nothing; reading the bundles under the
 drafts lock; stopping the sweep at a session that is no JSON, as a

@@ -19,6 +19,8 @@ Amended by [101. Replay finished sessions through asqr history and asqr replay](
 
 Amended by [114. Delete a named queue that holds nothing when its asqr quits and through backspace](0114-delete-a-named-queue-that-holds-nothing-when-its-asqr-quits-and-through-backspace.md)
 
+Amended by [116. Group the queue and history commands by what they act on](0116-group-the-queue-and-history-commands-by-what-they-act-on.md)
+
 ## Context
 
 - `asqr prune --older-than <age>` took the units `s`, `m`, `h`, `d` and

@@ -9,6 +9,8 @@ Accepted
 Amends [97. Delete only through prune --older-than with long units, after a dry run](0097-delete-only-through-prune-older-than-with-long-units-after-a-dry-run.md):
 `asqr prune --session <ref>` deletes one session, after the same dry run
 
+Amended by [116. Group the queue and history commands by what they act on](0116-group-the-queue-and-history-commands-by-what-they-act-on.md)
+
 ## Context
 
 - Archived sessions record the files they showed and keep copies of them

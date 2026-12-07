@@ -26,11 +26,11 @@ use crate::queue::{
 };
 use crate::settings::SettingsStore;
 
-/// The queues for the switcher, looked at now: the named queues under
-/// `root`, and `dir`, a queue this run was given by `--dir`, first. This
-/// asqr watches `watched`, and none while the start picker shows. `pane` is asqr's tmux pane where tmux answers,
-/// whose session says what a switch does to the agents; `home` shows as
-/// `~` in a path.
+/// The queues for the switcher, looked at now: the named queues under `root`,
+/// and `dir`, a queue this run was given by `--dir`, first. This asqr watches
+/// `watched`, and none while the start picker shows. `pane` is asqr's tmux pane
+/// where tmux answers, whose session says what a switch does to the agents;
+/// `home` shows as `~` in a path.
 pub fn queue_choice(
     root: Option<&Path>,
     watched: Option<&QueueLocation>,
@@ -97,12 +97,11 @@ pub fn queue_choice(
     }
 }
 
-/// Whether the queue at `location` holds nothing, as `asqr prune` counts
-/// it. A queue that cannot be read counts as one with data, which
-/// `backspace` only hides. The default queue by a name
-/// that differs in case, which a filesystem that ignores case lists as a
-/// row of its own, counts as one with data as `default` does: the
-/// deletion refuses it anyway.
+/// Whether the queue at `location` holds nothing, as `asqr queues delete
+/// --empty` counts it. A queue that cannot be read counts as one with data,
+/// which `backspace` only hides. The default queue by a name that differs in
+/// case, which a filesystem that ignores case lists as a row of its own, counts
+/// as one with data as `default` does: the deletion refuses it anyway.
 fn holds_nothing(root: Option<&Path>, location: &QueueLocation) -> bool {
     let alias_of_default = !location.is_default()
         && root.is_some_and(|root| location.same_queue(&QueueLocation::named(root, DEFAULT_QUEUE)));
@@ -485,8 +484,8 @@ fn waiting_notice(label: &str, waiting: usize) -> Notice {
     )
 }
 
-/// Hides `target`, takes it out of the lists for new work, through `host`, says what
-/// came of it, and shows the switcher the queues looked at again, the
+/// Hides `target`, takes it out of the lists for new work, through `host`, says
+/// what came of it, and shows the switcher the queues looked at again, the
 /// other-queues line too, as the switcher closing would (ADR 86).
 pub fn hide_from_lists(target: &QueueLocation, app: &mut App, host: &mut impl Host) {
     let label = queue_label(target, host.home());
@@ -1244,7 +1243,7 @@ mod tests {
         );
         assert_eq!(
             said(Err(DeleteEmptyError::Held(holder(
-                "pid 7 on host, running asqr compact"
+                "pid 7 on host, running asqr history compact"
             )))),
             (
                 Tone::Error,
@@ -1335,7 +1334,7 @@ mod tests {
         );
         assert_eq!(
             said(Err(HideError::Held(holder(
-                "pid 7 on host, running asqr compact"
+                "pid 7 on host, running asqr history compact"
             )))),
             (
                 Tone::Error,

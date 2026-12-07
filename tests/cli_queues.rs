@@ -495,8 +495,8 @@ fn hide_refuses_a_watched_queue_naming_its_tmux_session() {
 fn hide_of_a_queue_a_command_holds_says_it_is_busy() {
     let sandbox = Sandbox::new();
     let work = used(&sandbox, "work");
-    let _compacting =
-        asqr::queue::lock_queue_for(&work, 1, "asqr compact").expect("this test plays compact");
+    let _compacting = asqr::queue::lock_queue_for(&work, 1, "asqr history compact")
+        .expect("this test plays compact");
 
     let output = sandbox
         .asqr()
@@ -508,7 +508,7 @@ fn hide_of_a_queue_a_command_holds_says_it_is_busy() {
     assert_eq!(
         stderr(&output),
         format!(
-            "error: cannot hide queue work: it is busy (pid {} on {}, running asqr compact); try again in a moment\n",
+            "error: cannot hide queue work: it is busy (pid {} on {}, running asqr history compact); try again in a moment\n",
             std::process::id(),
             gethostname::gethostname().to_string_lossy()
         )
@@ -713,4 +713,204 @@ fn queues_hidden_json_lists_the_hidden_queues() {
              "watched_by": null, "tmux_session": null},
         ])
     );
+}
+
+// =========================================================================
+// asqr queues delete --empty
+// =========================================================================
+
+/// A named queue that holds nothing, made by a mistyped name; its path.
+fn stray_queue(sandbox: &Sandbox) -> String {
+    let output = sandbox
+        .asqr()
+        .args(["--queue", "asqr-todo", "status"])
+        .output()
+        .expect("runs");
+    assert!(output.status.success());
+    let paths = sandbox
+        .asqr()
+        .args(["--queue", "asqr-todo", "paths", "--json"])
+        .output()
+        .expect("runs");
+    let paths: serde_json::Value = serde_json::from_str(&stdout(&paths)).expect("JSON");
+    let stray = paths["queue"].as_str().expect("a queue").to_owned();
+    std::fs::create_dir_all(std::path::Path::new(&stray).join("inbox")).expect("made");
+    stray
+}
+
+#[test]
+fn delete_empty_lists_a_named_queue_that_holds_nothing_and_keeps_it() {
+    let sandbox = Sandbox::new();
+    let stray = stray_queue(&sandbox);
+
+    let output = sandbox
+        .asqr()
+        .args(["queues", "delete", "--empty"])
+        .output()
+        .expect("runs");
+
+    assert!(output.status.success());
+    assert_eq!(
+        stdout(&output),
+        "would delete queue asqr-todo\nnothing was deleted; run again with --yes to delete these\n"
+    );
+    assert!(std::path::Path::new(&stray).exists());
+}
+
+#[test]
+fn delete_empty_with_yes_deletes_a_named_queue_that_holds_nothing_and_prints_it() {
+    let sandbox = Sandbox::new();
+    let stray = stray_queue(&sandbox);
+
+    let output = sandbox
+        .asqr()
+        .args(["queues", "delete", "--empty", "--yes"])
+        .output()
+        .expect("runs");
+
+    assert!(output.status.success());
+    assert_eq!(stdout(&output), "deleted queue asqr-todo\n");
+    assert!(!std::path::Path::new(&stray).exists());
+}
+
+#[test]
+fn delete_empty_with_no_such_queue_says_so() {
+    let sandbox = Sandbox::new();
+    used(&sandbox, "old");
+
+    let output = sandbox
+        .asqr()
+        .args(["queues", "delete", "--empty", "--yes"])
+        .output()
+        .expect("runs");
+
+    assert!(output.status.success());
+    assert_eq!(stdout(&output), "no queue holds nothing\n");
+    assert_eq!(listed(&sandbox, &["queues"]), ["default", "old"]);
+}
+
+#[test]
+fn delete_empty_keeps_a_queue_with_history_and_a_queue_hidden_with_its_history() {
+    let sandbox = Sandbox::new();
+    used(&sandbox, "old");
+    used(&sandbox, "hidden");
+    hidden(&sandbox, "hidden");
+    stray_queue(&sandbox);
+
+    sandbox
+        .asqr()
+        .args(["queues", "delete", "--empty", "--yes"])
+        .assert()
+        .success();
+
+    assert_eq!(listed(&sandbox, &["queues"]), ["default", "old"]);
+    assert_eq!(listed(&sandbox, &["queues", "--hidden"]), ["hidden"]);
+}
+
+#[test]
+fn queues_that_cannot_be_listed_fail_delete_empty() {
+    let sandbox = Sandbox::new();
+    let work = queue(&sandbox, "work");
+    let queues = work
+        .dir()
+        .parent()
+        .expect("the queues directory")
+        .to_path_buf();
+    std::fs::set_permissions(&queues, std::fs::Permissions::from_mode(0o000))
+        .expect("permissions change");
+
+    let output = sandbox
+        .asqr()
+        .args(["queues", "delete", "--empty"])
+        .output()
+        .expect("runs");
+    std::fs::set_permissions(&queues, std::fs::Permissions::from_mode(0o755))
+        .expect("permissions back");
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).starts_with("error: cannot delete the empty queues: "),
+        "{output:?}"
+    );
+}
+
+#[test]
+fn delete_empty_goes_on_past_a_queue_it_cannot_delete_and_fails() {
+    if rustix::process::geteuid().is_root() {
+        eprintln!("skipped: root writes wherever it likes");
+        return;
+    }
+    let sandbox = Sandbox::new();
+    stray_queue(&sandbox);
+    let locked = queue(&sandbox, "locked");
+    std::fs::set_permissions(locked.dir(), std::fs::Permissions::from_mode(0o500))
+        .expect("read-only");
+
+    let output = sandbox
+        .asqr()
+        .args(["queues", "delete", "--empty", "--yes"])
+        .output()
+        .expect("runs");
+    std::fs::set_permissions(locked.dir(), std::fs::Permissions::from_mode(0o755))
+        .expect("writable");
+
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(stdout(&output), "deleted queue asqr-todo\n");
+    assert!(
+        stderr(&output).starts_with("error: cannot delete queue locked: "),
+        "{}",
+        stderr(&output)
+    );
+    assert!(locked.dir().is_dir());
+}
+
+#[test]
+fn json_or_hidden_with_delete_empty_is_a_usage_error() {
+    let sandbox = Sandbox::new();
+    let stray = stray_queue(&sandbox);
+
+    for flag in ["--json", "--hidden"] {
+        let output = sandbox
+            .asqr()
+            .args(["queues", flag, "delete", "--empty", "--yes"])
+            .output()
+            .expect("runs");
+
+        assert_eq!(output.status.code(), Some(2), "{flag}: {output:?}");
+        assert_eq!(
+            stderr(&output),
+            "error: --json and --hidden only apply to listing the queues\n",
+            "{flag}"
+        );
+    }
+    assert!(std::path::Path::new(&stray).exists());
+}
+
+#[test]
+fn queues_delete_without_empty_or_a_name_is_a_usage_error() {
+    let sandbox = Sandbox::new();
+
+    let output = sandbox
+        .asqr()
+        .args(["queues", "delete"])
+        .output()
+        .expect("runs");
+
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(stderr(&output).contains("--empty"), "{}", stderr(&output));
+}
+
+#[test]
+fn delete_empty_with_a_name_is_a_usage_error() {
+    let sandbox = Sandbox::new();
+    used(&sandbox, "old");
+
+    let output = sandbox
+        .asqr()
+        .args(["queues", "delete", "--empty", "old"])
+        .output()
+        .expect("runs");
+
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert_eq!(listed(&sandbox, &["queues"]), ["default", "old"]);
 }

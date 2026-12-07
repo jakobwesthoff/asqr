@@ -24,10 +24,10 @@ pub struct Staged {
     temp: NamedTempFile,
 }
 
-/// Writes `bytes` to a synced temp file in `files_dir`, creating the
-/// directory when it is missing. A prune or the removal of an empty queue
-/// can take the directory away between two jobs, or between its creation
-/// and the temp file, so the creation is not a one-off at start.
+/// Writes `bytes` to a synced temp file in `files_dir`, creating the directory
+/// when it is missing. A `history prune` or the deletion of an empty queue can
+/// take the directory away between two jobs, or between its creation and the
+/// temp file, so the creation is not a one-off at start.
 pub fn stage(files_dir: &Path, bytes: &[u8]) -> io::Result<Staged> {
     stage_with(files_dir, bytes, &|dir| fs::create_dir_all(dir))
 }
@@ -39,8 +39,8 @@ fn stage_with(
     bytes: &[u8],
     create: &dyn Fn(&Path) -> io::Result<()>,
 ) -> io::Result<Staged> {
-    // A prune can take the directory away again between its creation and
-    // the temp file, so the creation is tried a second time before the
+    // A `history prune` can take the directory away again between its creation
+    // and the temp file, so the creation is tried a second time before the
     // failure is the caller's.
     let mut made = temp_file_in(files_dir);
     for _ in 0..2 {
@@ -102,8 +102,8 @@ mod tests {
         let scratch = tempfile::tempdir().expect("temp dir");
         let files = scratch.path().join("files");
         let taken_away = Cell::new(false);
-        // A prune removing the empty directory between the creation and
-        // the temp file.
+        // A `history prune` removing the empty directory between the creation
+        // and the temp file.
         let create = |dir: &Path| {
             fs::create_dir_all(dir)?;
             if !taken_away.replace(true) {

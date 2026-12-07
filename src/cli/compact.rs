@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! `asqr compact` (spec section 5.9): bundles the sessions and results
+//! `asqr history compact` (spec section 5.9): bundles the sessions and results
 //! older than 30 days of a queue by hand, for a queue no TUI opens, and
 //! removes the loose kept files no session needs.
 
