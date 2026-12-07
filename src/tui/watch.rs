@@ -8,8 +8,10 @@
 //!
 //! On macOS notify watches through kqueue (ADR 113). A kqueue watch on the
 //! inbox directory reports files that come, go or are renamed, but not a
-//! file rewritten in place, so every file in the inbox gets a watch of its
-//! own as well: one file descriptor per waiting session.
+//! file rewritten in place, so under kqueue every file in the inbox gets a
+//! watch of its own as well: one file descriptor per waiting session.
+//! inotify, on Linux, reports a rewrite through the watch of the directory,
+//! and there the inbox alone is watched (ADR 117).
 
 use std::collections::HashMap;
 use std::os::unix::fs::MetadataExt;
@@ -18,7 +20,10 @@ use std::sync::mpsc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use notify_debouncer_full::notify::{self, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_full::notify::event::{AccessKind, AccessMode, EventKind};
+use notify_debouncer_full::notify::{
+    self, RecommendedWatcher, RecursiveMode, Watcher, WatcherKind,
+};
 use notify_debouncer_full::{DebounceEventResult, Debouncer, RecommendedCache, new_debouncer};
 
 use crate::queue::QueueLocation;
@@ -49,16 +54,28 @@ pub fn watch_inbox(
     // An `ask` writes a temp file and renames it, several events for one
     // drop; the debouncer turns them into a single sync.
     let mut debouncer = new_debouncer(DEBOUNCE, None, move |events: DebounceEventResult| {
-        // A watcher error may mean missed events; a sync catches up on
-        // whatever happened, so it is logged and treated as a change.
-        if let Err(errors) = events {
-            tracing::warn!(?errors, "the inbox watcher reported errors");
+        match events {
+            // Every report starts a sync, which opens the inbox and reads
+            // its files. inotify reports those opens, so a burst of them
+            // alone would start the next sync, and so on without end.
+            Ok(events) if !events.iter().any(|event| changes_something(&event.kind)) => return,
+            Ok(_) => {}
+            // A watcher error may mean missed events; a sync catches up on
+            // whatever happened, so it is logged and treated as a change.
+            Err(errors) => tracing::warn!(?errors, "the inbox watcher reported errors"),
         }
         let _ = from_debouncer.send(Signal::Changed);
     })?;
     debouncer.watch(&inbox, RecursiveMode::NonRecursive)?;
-    let mut files = FileWatches::default();
-    files.sync(&mut debouncer, &inbox);
+    // A watch of its own on a file is what kqueue needs to see a rewrite,
+    // and what breaks inotify: when a rename replaces a watched file,
+    // inotify reports the old file's removal under the same name, and the
+    // debouncer takes it for the removal of the new file and reports
+    // nothing at all.
+    let mut files = (RecommendedWatcher::kind() == WatcherKind::Kqueue).then(FileWatches::default);
+    if let Some(files) = &mut files {
+        files.sync(&mut debouncer, &inbox);
+    }
 
     // The file watches change with the inbox, and only the owner of the
     // debouncer can change them, so a thread owns it. Each burst first
@@ -69,7 +86,9 @@ pub fn watch_inbox(
         .name("asqr inbox watcher".to_owned())
         .spawn(move || {
             while let Ok(Signal::Changed) = received.recv() {
-                files.sync(&mut debouncer, &inbox);
+                if let Some(files) = &mut files {
+                    files.sync(&mut debouncer, &inbox);
+                }
                 changed();
             }
         })
@@ -93,6 +112,17 @@ impl Drop for InboxWatcher {
 
 /// How long the watcher waits for a burst of changes to end.
 const DEBOUNCE: Duration = Duration::from_millis(150);
+
+/// Whether an event of `kind` may mean that the inbox changed. Opening a
+/// file, reading it and closing it unwritten change nothing; closing it
+/// after a write ends a rewrite in place.
+fn changes_something(kind: &EventKind) -> bool {
+    match kind {
+        EventKind::Access(AccessKind::Close(AccessMode::Write)) => true,
+        EventKind::Access(_) => false,
+        _ => true,
+    }
+}
 
 /// Adds and removes the watch of a single file.
 trait FileWatcher {
@@ -233,13 +263,32 @@ mod tests {
         assert_eq!(std::fs::metadata(path).expect("metadata").ino(), inode);
     }
 
+    /// The sync a report starts opens and reads the inbox files. Were those
+    /// accesses a change, each sync would start the next one.
+    #[test]
+    fn opening_and_reading_change_nothing_and_a_write_does() {
+        use notify_debouncer_full::notify::event::{DataChange, ModifyKind};
+
+        for access in [
+            AccessKind::Open(AccessMode::Any),
+            AccessKind::Read,
+            AccessKind::Close(AccessMode::Read),
+        ] {
+            assert!(!changes_something(&EventKind::Access(access)), "{access:?}");
+        }
+        assert!(changes_something(&EventKind::Access(AccessKind::Close(
+            AccessMode::Write
+        ))));
+        assert!(changes_something(&EventKind::Modify(ModifyKind::Data(
+            DataChange::Content
+        ))));
+    }
+
     /// FSEvents goes through a system daemon that loses events when it
     /// falls behind; kqueue reports from the kernel (ADR 113).
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_watches_through_kqueue() {
-        use notify_debouncer_full::notify::{Watcher, WatcherKind};
-
         assert_eq!(RecommendedWatcher::kind(), WatcherKind::Kqueue);
     }
 

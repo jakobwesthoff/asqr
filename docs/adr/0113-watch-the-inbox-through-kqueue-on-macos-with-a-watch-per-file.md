@@ -9,6 +9,8 @@ Accepted
 Amends [9. Crate choices](0009-crate-choices.md): notify watches through
 its kqueue backend on macOS
 
+Amended by [117. Watch only the inbox under inotify, and ignore reads](0117-watch-only-the-inbox-under-inotify-and-ignore-reads.md)
+
 ## Context
 
 - notify watches through FSEvents on macOS by default. FSEvents events
