@@ -1040,7 +1040,8 @@ takes an exclusive advisory lock on it (flock on Unix).
   <pane>` (ADR 85). The session is looked up from the pane when it is
   shown, with one `list-panes` call on that socket, so a renamed session
   or a moved window reads right. `status` and the refusal show the first
-  line. The file stays after exit and its text may be stale. The lock
+  line. The file stays after exit, unless the queue goes with it (sections
+  5.9 and 7.1), and its text may be stale. The lock
   itself is released by the kernel when the process ends, so there is no
   stale-lock handling.
 - The TUI holds the lock for its whole run. `asqr compact` (section 5.9)
@@ -1076,12 +1077,13 @@ one for 200 ms. When it stays taken, the
 operation does nothing and says "the queue is busy": `ask` refuses, the
 TUI keeps the answers and shows the error as a notice, and recovery
 leaves the session to its next run. The file stays after use, like
-`lock`. A TUI of an asqr from before the drafts lock does not take it.
+`lock`, until the queue goes (sections 5.9 and 7.1). A TUI of an asqr
+from before the drafts lock does not take it.
 
 Both locks follow their path (ADR 85). `flock` locks the open file, and
-`asqr prune` removes the lock files of a queue it removes while it holds
-both locks (section 5.9). A process that took a lock checks that the
-file it holds is still the one the path names, by device and inode;
+`asqr prune` and an asqr that quits on an empty queue remove the lock
+files of a queue they remove while they hold both locks (section 5.9). A
+process that took a lock checks that the file it holds is still the one the path names, by device and inode;
 when the path names another file or none, it lets go, opens the path
 again, creating the queue's directory, and tries at once. So a process
 that waited on a removed file never holds a lock nobody else can see.
@@ -1100,7 +1102,7 @@ safely:
 2. Move the session file to `archive/<id>.<ulid>.json`. (A result that
    `ask --force` moves out of the way is archived as
    `<id>.<ulid>.result.json`.)
-3. Delete the draft. This is the one thing asqr deletes on its own.
+3. Delete the draft. Section 5.9 says what else asqr deletes on its own.
 
 Step 1 never overwrites a result: an existing result with the same bytes
 means the step already ran, any other result belongs to another session
@@ -1211,7 +1213,9 @@ know, and its error result says that a newer asqr may support it.
 ### 5.9 Cleaning up
 
 Nothing is deleted automatically, apart from drafts in step 3 of section
-5.7. Drafts of sessions that left the inbox stay (section 5.4).
+5.7 and a named queue other than the default queue that holds nothing,
+which the asqr watching it deletes as it quits (section 7.1). Drafts of
+sessions that left the inbox stay (section 5.4).
 
 **Compaction.** Finished sessions and results older than 30 days are
 compressed into the month bundles of section 5.1. Nothing is deleted
@@ -1349,7 +1353,10 @@ makes the exit code 1.
   made again on its next use. Which queues go does not depend on
   `--queue` or `--dir`. Without `--yes`, a queue counts as empty if
   removing the files listed for the chosen queue would leave it empty, so
-  the list is what `--yes` removes.
+  the list is what `--yes` removes. The asqr that quits on a named queue
+  (section 7.1) deletes a queue that holds nothing by the same test and
+  in the same order, and never the default queue, a queue given by
+  `--dir` or a queue directory that is a symbolic link.
 
 ### 5.10 Withdrawing a session
 
@@ -1501,11 +1508,11 @@ or after the deletion, and writes `active` again. A start refused in that
 moment names the holder as it does for `asqr compact`, and a switch or
 the start picker says `cannot switch to queue <name>: it is busy; try
 again in a moment` (section 7.9).
-Taking a lock makes the queue's directory (section 5.6): a queue `prune`
-removes at the moment the removal takes its locks comes back as a
-directory that holds only its lock files, is answered as removed
-already, and is listed by `asqr queues --removed` until the next `prune`
-removes it.
+Taking a lock makes the queue's directory (section 5.6): a queue that
+`prune` or a quitting asqr removes at the moment the removal takes its
+locks comes back as a directory that holds only its lock files, is
+answered as removed already, and is listed by `asqr queues --removed`
+until the next `prune` or a quitting asqr removes it.
 
 The queue switcher and the start picker remove a queue on `backspace`
 after a question (section 7.6), as `asqr queues remove` without `--force`
@@ -2149,6 +2156,24 @@ the editor has exited. SIGKILL ends asqr at once and leaves the terminal
 as asqr had set it up. When asqr can no longer read the terminal's
 input, it gives the terminal back, prints "error: reading the terminal's
 input: <reason>" and exits with 1.
+
+When asqr quits while it watches a named queue that holds nothing, as
+`prune` counts it (section 5.9), it deletes the queue's directory. It
+stops watching the inbox, takes the drafts lock without waiting while it
+still holds the queue lock, looks at the queue again under both, removes
+it as `prune` does and lets go of the queue lock last. A queue whose
+drafts lock is taken, or where anything arrived, stays, and so does a
+queue that was removed while asqr ran and made again, which another
+asqr may watch by then. This holds for `q`, `ctrl-c`, SIGTERM, SIGINT
+and SIGHUP and for the terminal's input ending, on the first-start
+screen as in the run. It does not hold for a panic or SIGKILL, nor
+where asqr fails to start, such as when it cannot set up the terminal
+or read the queue. The default queue, also by a name that differs in
+case where the filesystem ignores case, a queue given by `--dir` or
+`ASQR_DIR` and a queue directory that is a symbolic link are never
+deleted. A queue left through the queue switcher (section 7.6) stays
+until an asqr quits while watching it. The tmux session's pin stays, and
+the next `ask` or start there makes the queue again.
 
 asqr asks the terminal for bracketed paste (section 7.7) and for focus
 reports (section 8.8). It turns both off again when it quits or panics,

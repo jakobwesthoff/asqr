@@ -382,32 +382,40 @@ pub fn prune_empty_queues(
             continue;
         }
         if remove {
-            for dir in [
-                location.kept_files(),
-                location.inbox(),
-                location.outbox(),
-                location.drafts(),
-                location.archive(),
-            ] {
-                remove_if_present(std::fs::remove_dir(dir))?;
-            }
-            // A queue made before the marker, or removed from the lists,
-            // has no `active`.
-            remove_if_present(std::fs::remove_file(location.active_marker()))?;
-            std::fs::remove_file(location.drafts_lock_file())?;
-            std::fs::remove_file(location.lock_file())?;
-            std::fs::remove_dir(location.dir())?;
+            remove_empty_queue_files(&location)?;
         }
         removed.push(location.dir().to_path_buf());
     }
     Ok(removed)
 }
 
+/// Removes the queue at `location`, which holds nothing and whose two
+/// locks the caller holds: the four directories, `active` where it is
+/// there, then the lock files while they are held, and the queue's
+/// directory last (ADR 85).
+pub(super) fn remove_empty_queue_files(location: &QueueLocation) -> io::Result<()> {
+    for dir in [
+        location.kept_files(),
+        location.inbox(),
+        location.outbox(),
+        location.drafts(),
+        location.archive(),
+    ] {
+        remove_if_present(std::fs::remove_dir(dir))?;
+    }
+    // A queue made before the marker, or removed from the lists, has no
+    // `active`.
+    remove_if_present(std::fs::remove_file(location.active_marker()))?;
+    std::fs::remove_file(location.drafts_lock_file())?;
+    std::fs::remove_file(location.lock_file())?;
+    std::fs::remove_dir(location.dir())
+}
+
 /// Whether the queue at `location` holds no file but its lock files and
 /// its `active` marker: its four directories are empty or missing, and
 /// nothing else lies beside them. The files in `also_gone` count as removed: a dry run asks as if
 /// the files it lists were gone already.
-fn holds_nothing(location: &QueueLocation, also_gone: &[PathBuf]) -> io::Result<bool> {
+pub(super) fn holds_nothing(location: &QueueLocation, also_gone: &[PathBuf]) -> io::Result<bool> {
     let layout = ["inbox", "outbox", "drafts", "archive"];
     for entry in entries_if_present(location.dir())? {
         let name = entry.file_name();

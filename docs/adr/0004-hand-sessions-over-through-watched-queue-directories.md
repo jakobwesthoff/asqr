@@ -12,6 +12,8 @@ Amended by [64. Let the asker withdraw a session](0064-let-the-asker-withdraw-a-
 
 Amended by [97. Delete only through prune --older-than with long units, after a dry run](0097-delete-only-through-prune-older-than-with-long-units-after-a-dry-run.md)
 
+Amended by [114. Delete a named queue that holds nothing when its asqr quits](0114-delete-a-named-queue-that-holds-nothing-when-its-asqr-quits.md)
+
 ## Context
 
 An asker, such as an agent or a script, has to hand questions to an asqr

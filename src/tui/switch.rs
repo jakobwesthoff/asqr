@@ -18,8 +18,8 @@ use crate::cli::shell_word;
 use crate::keep::worker::KeepWorker;
 use crate::pairing::{self, Tmux, TmuxFailure, TmuxPane};
 use crate::queue::{
-    Holder, LockError, QueueLocation, QueueLock, QueueSummary, RemoveError, Removed,
-    compact_quietly, list_queues, lock_queue, summarize,
+    DeleteError, Holder, LockError, QueueLocation, QueueLock, QueueSummary, RemoveError, Removed,
+    compact_quietly, delete_watched_if_empty, list_queues, lock_queue, summarize,
 };
 use crate::settings::SettingsStore;
 
@@ -139,6 +139,40 @@ pub fn prepare_switch(
         lock,
         watcher,
     })
+}
+
+/// Lets go of `location`, the queue this asqr watched, as asqr quits:
+/// stops watching its inbox, deletes the queue where it holds nothing
+/// (spec section 7.1) and lets go of its lock. A queue that stays is
+/// logged with the reason and never shown, as the terminal is being given
+/// back.
+pub fn let_go_on_quit(
+    location: &QueueLocation,
+    lock: QueueLock,
+    watcher: Option<InboxWatcher>,
+) -> Result<(), DeleteError> {
+    // The inbox the watcher looks at is about to go; on macOS it holds one
+    // file handle per entry (ADR 113).
+    drop(watcher);
+    let outcome = delete_watched_if_empty(location, lock);
+    let queue = location.name();
+    match &outcome {
+        Ok(()) => {}
+        Err(
+            reason @ (DeleteError::NotEmpty
+            | DeleteError::Default
+            | DeleteError::Dir
+            | DeleteError::Link
+            | DeleteError::NotThere),
+        ) => tracing::debug!(queue, %reason, "kept the queue as asqr quit"),
+        Err(reason @ DeleteError::Busy) => {
+            tracing::info!(queue, %reason, "kept the queue as asqr quit");
+        }
+        Err(reason @ DeleteError::Io(_)) => {
+            tracing::warn!(queue, %reason, "could not delete the empty queue as asqr quit");
+        }
+    }
+    outcome
 }
 
 /// A queue picked at the start, ready to be watched: held, and read for
@@ -635,6 +669,18 @@ mod tests {
         assert_eq!(holder.tmux.map(|place| place.pane), Some("%0".into()));
         drop(held);
         assert_eq!(lock_holder(&target).expect("readable"), None);
+    }
+
+    #[test]
+    fn letting_go_on_quit_deletes_an_empty_queue_it_watched() {
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let target = QueueLocation::named(scratch.path(), "weekly-review");
+        let held = prepare_switch(&target, None, || {}).expect("prepared");
+
+        let outcome = let_go_on_quit(&held.location, held.lock, Some(held.watcher));
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        assert!(!target.dir().exists());
     }
 
     #[test]

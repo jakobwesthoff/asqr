@@ -153,8 +153,8 @@ pub fn remove_queue_with(
     // marker, so an `ask` (drafts lock) or an asqr that starts on the queue
     // (queue lock) comes either before the look and is seen, or after the
     // deletion and writes the marker again. Taking a lock makes the queue's
-    // directory where `prune` removed it in between; it then holds nothing
-    // and is answered as removed already.
+    // directory where `prune` or a quitting asqr removed it in between; it
+    // then holds nothing and is answered as removed already.
     let _queue = match lock_queue_for(location, LOCK_ATTEMPTS, REMOVAL_PURPOSE) {
         Ok(lock) => lock,
         Err(LockError::Held(holder)) => return Err(RemoveError::Held(holder)),

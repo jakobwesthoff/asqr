@@ -38,9 +38,9 @@ use asqr::tui::render::{Glyphs, View, loader_panicked};
 use asqr::tui::{
     Alerts, Clock, Event, EventSource, FirstStartEnd, Held, Host, InboxWatcher, KeepAlive,
     KeyReader, OpenedFiles, ProgressTerminal, QueueChoice, Refusal, SleepClock, Switcher, Taken,
-    alert, ask_first_start, opener_failure, pick_queue, prepare_switch, progress_sequence,
-    progress_terminal, queue_choice, queue_label, removal_notice, run, spawn_reaped, start_replay,
-    start_with_keeper, take_picked_with_keeper, watch_inbox,
+    alert, ask_first_start, let_go_on_quit, opener_failure, pick_queue, prepare_switch,
+    progress_sequence, progress_terminal, queue_choice, queue_label, removal_notice, run,
+    spawn_reaped, start_replay, start_with_keeper, take_picked_with_keeper, watch_inbox,
 };
 use ratatui::crossterm::event::{
     self, DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
@@ -332,23 +332,30 @@ fn run_tui(
     if let Mode::Watch(watch) = &*mode
         && watch.asks_first_start()
     {
-        match ask_first_start(
+        let answered = ask_first_start(
             &mut terminal,
             events,
             VERSION,
             &config.settings,
             config.home.as_deref(),
             config.no_color,
-        )? {
+        );
+        match answered {
             // Quitting is a run of the TUI that watches the queue, so
-            // the pin goes in as it does for any quit.
-            FirstStartEnd::Quit => {
+            // the pin goes in as it does for any quit, and a queue that
+            // holds nothing goes as it does after a run.
+            Ok(FirstStartEnd::Quit) => {
+                let_go(held);
                 pin_queue(mode);
                 return Ok(());
             }
-            FirstStartEnd::Answered { store, notice } => {
+            Ok(FirstStartEnd::Answered { store, notice }) => {
                 config.settings = store;
                 first_start = Some(notice);
+            }
+            Err(error) => {
+                let_go(held);
+                return Err(error);
             }
         }
     }
@@ -495,7 +502,7 @@ fn run_tui(
         view = view.panicking_on_load(path);
     }
     pin_queue(mode);
-    run(
+    let ran = run(
         &mut terminal,
         &mut app,
         &mut inbox,
@@ -503,7 +510,23 @@ fn run_tui(
         events,
         &mut host,
         &mut opened,
-    )
+    );
+    host.quit();
+    ran
+}
+
+/// Lets go of a queue taken at the start that no run took over: the
+/// first-start screen ended asqr.
+fn let_go(held: Option<Held>) {
+    if let Some(Held {
+        location,
+        lock,
+        watcher,
+    }) = held
+    {
+        // The function logs what it leaves.
+        let _ = let_go_on_quit(&location, lock, Some(watcher));
+    }
 }
 
 /// Pins the queue of `mode` in its tmux session, where it has one to pin.
@@ -1114,6 +1137,17 @@ struct TerminalHost {
     pin_pane: Option<TmuxPane>,
     /// The home folder, `~` in the switcher's paths.
     home: Option<PathBuf>,
+}
+
+impl TerminalHost {
+    /// Lets go of the queue watched as the run ends. A replay holds no lock
+    /// and deletes nothing.
+    fn quit(&mut self) {
+        if let Some(lock) = self.lock.take() {
+            // The function logs what it leaves.
+            let _ = let_go_on_quit(&self.watched, lock, self.watcher.take());
+        }
+    }
 }
 
 impl Host for TerminalHost {

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- asqr deletes the named queue it watches when it quits and the queue
+  holds nothing but its lock files and `active`: no session, result,
+  draft or archive entry. A queue made by starting asqr in a tmux session
+  and never used no longer stays in `asqr queues`, the queue switcher and
+  the start picker until `asqr prune --yes`. The default queue, a queue
+  given by `--dir` and a queue directory that is a symbolic link stay, and
+  so does a queue the switcher leaves.
+
 ## [0.19.0] - 2026-11-20
 
 ### Changed

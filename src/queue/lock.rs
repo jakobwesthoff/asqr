@@ -20,7 +20,16 @@ use crate::pairing::TmuxPane;
 /// The held lock; dropping it releases the queue.
 #[derive(Debug)]
 pub struct QueueLock {
-    _file: File,
+    file: File,
+}
+
+impl QueueLock {
+    /// Whether this lock is on the file `location`'s lock path names now.
+    /// It is not where the queue was removed while the lock was held and
+    /// made again (see [`take`]).
+    pub(crate) fn guards(&self, location: &QueueLocation) -> io::Result<bool> {
+        still_at(&self.file, &location.lock_file())
+    }
 }
 
 /// Who holds a queue lock, as the lock file says.
@@ -234,7 +243,7 @@ pub fn lock_queue(
     {
         writeln!(file, "tmux {socket} {pane}")?;
     }
-    Ok(QueueLock { _file: file })
+    Ok(QueueLock { file })
 }
 
 /// Takes the queue lock once, without waiting and without writing this
@@ -243,7 +252,7 @@ pub fn lock_queue(
 pub fn try_lock_queue(location: &QueueLocation) -> io::Result<Option<QueueLock>> {
     let path = location.lock_file();
     Ok(match take(&path, || open_lock_file(location), 1)? {
-        Taken::Locked(file) => Some(QueueLock { _file: file }),
+        Taken::Locked(file) => Some(QueueLock { file }),
         Taken::Held(_) => None,
     })
 }
@@ -311,7 +320,7 @@ fn lock_queue_waiting(
         std::process::id(),
         gethostname::gethostname().to_string_lossy()
     )?;
-    Ok(QueueLock { _file: file })
+    Ok(QueueLock { file })
 }
 
 /// Who holds the queue lock, if anyone, without taking it. Commands that
@@ -472,6 +481,19 @@ mod tests {
         let error = opened.expect_err("the queue never stays");
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
         assert_eq!(calls, 3);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_guards_its_queue_until_its_file_is_replaced() {
+        let (_scratch, location) = queue();
+        let held = lock_queue(&location, None).expect("locks");
+        assert!(held.guards(&location).expect("looks"));
+
+        std::fs::remove_file(location.lock_file()).expect("removed");
+        File::create(location.lock_file()).expect("made again");
+
+        assert!(!held.guards(&location).expect("looks"));
     }
 
     #[test]
