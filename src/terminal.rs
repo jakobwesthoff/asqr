@@ -29,8 +29,8 @@ use asqr::graphics::{LATE_ANSWER_CAP, LATE_ANSWER_QUIET, discard_late_answers};
 use asqr::keep::worker::{KeepWorker, job_panicked, quit_notice};
 use asqr::pairing::{self, Multiplexer, SystemTmux, Tmux, TmuxFailure, TmuxPane};
 use asqr::queue::{
-    DeleteError, Hidden, HideError, QueueLocation, QueueLock, WaitingQueue, delete_empty_queue,
-    hide_queue, platform_data_dir, waiting_elsewhere,
+    DeleteEmptyError, Hidden, HideError, QueueLocation, QueueLock, WaitingQueue,
+    delete_empty_queue, hide_queue, platform_data_dir, waiting_elsewhere,
 };
 use asqr::settings::SettingsStore;
 use asqr::terminal_env::{TerminalEnv, TmuxState};
@@ -1198,7 +1198,7 @@ impl Host for TerminalHost {
         }
     }
 
-    fn delete_queue(&mut self, target: &QueueLocation) -> Result<(), DeleteError> {
+    fn delete_empty_queue(&mut self, target: &QueueLocation) -> Result<(), DeleteEmptyError> {
         delete_empty_queue(target)
     }
 

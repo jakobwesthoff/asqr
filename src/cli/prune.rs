@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime};
 
 use super::Exit;
 use super::replay::find_entry;
-use crate::queue::{QueueLocation, Removal, prune, prune_empty_queues, prune_session};
+use crate::queue::{QueueLocation, Removal, delete_empty_queues, prune, prune_session};
 
 /// The shortest age `prune` takes: 30 days, the age after which the
 /// compaction bundles sessions and results.
@@ -82,7 +82,7 @@ pub(super) fn run(
     let pruned = prune(location, older_than, SystemTime::now(), yes).and_then(|mut found| {
         if let Some(root) = root {
             let gone = found.clone();
-            found.extend(prune_empty_queues(root, yes, &gone)?);
+            found.extend(delete_empty_queues(root, yes, &gone)?);
         }
         Ok(found)
     });

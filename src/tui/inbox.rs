@@ -84,7 +84,7 @@ pub enum Applied {
     /// Take this queue out of the lists for new work (ADR 108).
     HideQueue(QueueLocation),
     /// Delete this queue, which held nothing (ADR 114).
-    DeleteQueue(QueueLocation),
+    DeleteEmptyQueue(QueueLocation),
     /// A setting changed and was saved or not (ADR 92): the screen takes
     /// the settings of the app.
     SettingsChanged,
@@ -696,7 +696,7 @@ impl Inbox {
             AppEffect::QueuesClosed => return Applied::QueuesClosed,
             AppEffect::Switch(target) => return Applied::Switch(target),
             AppEffect::HideQueue(target) => return Applied::HideQueue(target),
-            AppEffect::DeleteQueue(target) => return Applied::DeleteQueue(target),
+            AppEffect::DeleteEmptyQueue(target) => return Applied::DeleteEmptyQueue(target),
             AppEffect::SaveSetting(setting) => {
                 // The app changed the value for this run already, so a
                 // failed write only means the file does not have it.

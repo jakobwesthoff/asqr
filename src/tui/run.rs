@@ -25,13 +25,13 @@ use unicode_segmentation::UnicodeSegmentation;
 use super::render::{Drawn, View, draw, picture, shorten_from_left};
 use super::{
     App, Applied, EditRequest, Held, Inbox, Notice, OpenedFiles, QueueChoice, Refusal,
-    SessionState, Tone, delete_from_disk, edited_text, editor_file, hide_from_lists,
+    SessionState, Tone, delete_empty_from_disk, edited_text, editor_file, hide_from_lists,
     session_progress, switch_queue,
 };
 use crate::graphics::{KittyDeletes, Writes};
 use crate::keep::worker::KeepWorker;
 use crate::pairing::TmuxFailure;
-use crate::queue::{DeleteError, Hidden, HideError, QueueLocation, WaitingQueue};
+use crate::queue::{DeleteEmptyError, Hidden, HideError, QueueLocation, WaitingQueue};
 use crate::settings::SettingsStore;
 
 /// What wakes the loop.
@@ -135,7 +135,7 @@ pub trait Host {
     /// without `--force` (ADR 108).
     fn hide_queue(&mut self, target: &QueueLocation) -> Result<Hidden, HideError>;
     /// Deletes the queue at `target`, which held nothing (ADR 114).
-    fn delete_queue(&mut self, target: &QueueLocation) -> Result<(), DeleteError>;
+    fn delete_empty_queue(&mut self, target: &QueueLocation) -> Result<(), DeleteEmptyError>;
 }
 
 /// Opens the field of `request` in the person's editor through `host` and
@@ -657,7 +657,7 @@ where
             }
             Applied::Switch(target) => switch_queue(&target, app, inbox, view, host),
             Applied::HideQueue(target) => hide_from_lists(&target, app, host),
-            Applied::DeleteQueue(target) => delete_from_disk(&target, app, host),
+            Applied::DeleteEmptyQueue(target) => delete_empty_from_disk(&target, app, host),
             Applied::SettingsChanged => view.set_settings(&app.settings().effective()),
         }
     }
@@ -774,7 +774,7 @@ mod tests {
         }
 
         /// The deletion the terminal makes, in the test's directories.
-        fn delete_queue(&mut self, target: &QueueLocation) -> Result<(), DeleteError> {
+        fn delete_empty_queue(&mut self, target: &QueueLocation) -> Result<(), DeleteEmptyError> {
             self.deleted.push(target.clone());
             crate::queue::delete_empty_queue(target)
         }

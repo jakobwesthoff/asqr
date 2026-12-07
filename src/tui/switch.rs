@@ -20,9 +20,9 @@ use crate::format::queue_argument;
 use crate::keep::worker::KeepWorker;
 use crate::pairing::{self, Tmux, TmuxFailure, TmuxPane};
 use crate::queue::{
-    DEFAULT_QUEUE, DeleteError, Hidden, HideError, Holder, LockError, QueueLocation, QueueLock,
-    QueueSummary, compact_quietly, delete_watched_if_empty, holds_nothing_now, list_queues,
-    lock_queue, summarize,
+    DEFAULT_QUEUE, DeleteEmptyError, Hidden, HideError, Holder, LockError, QueueLocation,
+    QueueLock, QueueSummary, compact_quietly, delete_watched_if_empty, holds_nothing_now,
+    list_queues, lock_queue, summarize,
 };
 use crate::settings::SettingsStore;
 
@@ -166,7 +166,7 @@ pub fn let_go_on_quit(
     location: &QueueLocation,
     lock: QueueLock,
     watcher: Option<InboxWatcher>,
-) -> Result<(), DeleteError> {
+) -> Result<(), DeleteEmptyError> {
     // The inbox the watcher looks at is about to go; on macOS it holds one
     // file handle per entry (ADR 113).
     drop(watcher);
@@ -175,16 +175,16 @@ pub fn let_go_on_quit(
     match &outcome {
         Ok(()) => {}
         Err(
-            reason @ (DeleteError::NotEmpty
-            | DeleteError::Default
-            | DeleteError::Dir
-            | DeleteError::Link
-            | DeleteError::NotThere),
+            reason @ (DeleteEmptyError::NotEmpty
+            | DeleteEmptyError::Default
+            | DeleteEmptyError::Dir
+            | DeleteEmptyError::Link
+            | DeleteEmptyError::NotThere),
         ) => tracing::debug!(queue, %reason, "kept the queue as asqr quit"),
-        Err(reason @ DeleteError::Busy) => {
+        Err(reason @ DeleteEmptyError::Busy) => {
             tracing::info!(queue, %reason, "kept the queue as asqr quit");
         }
-        Err(reason @ (DeleteError::Io(_) | DeleteError::Held(_))) => {
+        Err(reason @ (DeleteEmptyError::Io(_) | DeleteEmptyError::Held(_))) => {
             tracing::warn!(queue, %reason, "could not delete the empty queue as asqr quit");
         }
     }
@@ -499,22 +499,22 @@ pub fn hide_from_lists(target: &QueueLocation, app: &mut App, host: &mut impl Ho
 /// Deletes `target`, a queue that held nothing, through `host`, says what
 /// came of it, and shows the switcher the queues looked at again, as
 /// [`hide_from_lists`] does.
-pub fn delete_from_disk(target: &QueueLocation, app: &mut App, host: &mut impl Host) {
+pub fn delete_empty_from_disk(target: &QueueLocation, app: &mut App, host: &mut impl Host) {
     let label = queue_label(target, host.home());
-    let outcome = host.delete_queue(target);
+    let outcome = host.delete_empty_queue(target);
     app.deleted(&label, &outcome);
     app.refresh_queues(host.queues());
     app.set_elsewhere(host.elsewhere());
 }
 
 /// The notice for the deletion of queue `label` that ended in `outcome`.
-pub fn deletion_notice(label: &str, outcome: &Result<(), DeleteError>) -> Notice {
+pub fn deletion_notice(label: &str, outcome: &Result<(), DeleteEmptyError>) -> Notice {
     match outcome {
         Ok(()) => Notice::naming_queue(Tone::Success, "✔ deleted queue ", label, ""),
-        Err(DeleteError::NotThere) => {
+        Err(DeleteEmptyError::NotThere) => {
             Notice::naming_queue(Tone::Info, "queue ", label, " is deleted already")
         }
-        Err(DeleteError::NotEmpty) => Notice::naming_queue(
+        Err(DeleteEmptyError::NotEmpty) => Notice::naming_queue(
             Tone::Warning,
             "queue ",
             label,
@@ -522,7 +522,7 @@ pub fn deletion_notice(label: &str, outcome: &Result<(), DeleteError>) -> Notice
         ),
         // A command names itself in the lock file and lets go of the queue
         // on its own.
-        Err(DeleteError::Held(holder)) if holder.text.contains(", running asqr ") => {
+        Err(DeleteEmptyError::Held(holder)) if holder.text.contains(", running asqr ") => {
             Notice::naming_queue(
                 Tone::Error,
                 "cannot delete queue ",
@@ -530,7 +530,7 @@ pub fn deletion_notice(label: &str, outcome: &Result<(), DeleteError>) -> Notice
                 ": it is busy; try again in a moment",
             )
         }
-        Err(DeleteError::Held(_)) => {
+        Err(DeleteEmptyError::Held(_)) => {
             Notice::naming_queue(Tone::Error, "another asqr is watching queue ", label, "")
         }
         Err(error) => Notice::naming_queue(
@@ -1222,7 +1222,7 @@ mod tests {
             text: text.into(),
             tmux: None,
         };
-        let said = |outcome: Result<(), DeleteError>| {
+        let said = |outcome: Result<(), DeleteEmptyError>| {
             let notice = deletion_notice("scratch", &outcome);
             (notice.tone, notice.text)
         };
@@ -1232,18 +1232,18 @@ mod tests {
             (Tone::Success, "✔ deleted queue scratch".into())
         );
         assert_eq!(
-            said(Err(DeleteError::NotThere)),
+            said(Err(DeleteEmptyError::NotThere)),
             (Tone::Info, "queue scratch is deleted already".into())
         );
         assert_eq!(
-            said(Err(DeleteError::NotEmpty)),
+            said(Err(DeleteEmptyError::NotEmpty)),
             (
                 Tone::Warning,
                 "queue scratch is no longer empty; it stays".into()
             )
         );
         assert_eq!(
-            said(Err(DeleteError::Held(holder(
+            said(Err(DeleteEmptyError::Held(holder(
                 "pid 7 on host, running asqr compact"
             )))),
             (
@@ -1252,11 +1252,11 @@ mod tests {
             )
         );
         assert_eq!(
-            said(Err(DeleteError::Held(holder("pid 7 on host")))),
+            said(Err(DeleteEmptyError::Held(holder("pid 7 on host")))),
             (Tone::Error, "another asqr is watching queue scratch".into())
         );
         assert_eq!(
-            said(Err(DeleteError::Busy)),
+            said(Err(DeleteEmptyError::Busy)),
             (
                 Tone::Error,
                 "cannot delete queue scratch: the queue is busy".into()

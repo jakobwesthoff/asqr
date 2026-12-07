@@ -19,7 +19,7 @@ use super::{
     TOO_LONG_NAME, deletion_notice, hiding_notice, not_dismissed_notice,
 };
 use crate::format::{Answer, ContextEntry, SessionResult, same_session_id};
-use crate::queue::{DeleteError, Hidden, HideError, QueueLocation, WaitingQueue};
+use crate::queue::{DeleteEmptyError, Hidden, HideError, QueueLocation, WaitingQueue};
 use crate::settings::{Setting, SettingsStore};
 
 /// How a finished session ends.
@@ -67,7 +67,7 @@ pub enum AppEffect {
     HideQueue(QueueLocation),
     /// Delete this queue, which held nothing (ADR 114); the switcher stays
     /// open.
-    DeleteQueue(QueueLocation),
+    DeleteEmptyQueue(QueueLocation),
 }
 
 /// What shows over the screen, at most one at a time.
@@ -437,7 +437,7 @@ impl App {
     }
 
     /// Says what came of the deletion of queue `label`.
-    pub fn deleted(&mut self, label: &str, outcome: &Result<(), DeleteError>) {
+    pub fn deleted(&mut self, label: &str, outcome: &Result<(), DeleteEmptyError>) {
         self.show(deletion_notice(label, outcome));
     }
 
@@ -599,7 +599,7 @@ impl App {
                     AppEffect::None
                 }
                 SwitcherKey::Hide(target) => AppEffect::HideQueue(target),
-                SwitcherKey::Delete(target) => AppEffect::DeleteQueue(target),
+                SwitcherKey::Delete(target) => AppEffect::DeleteEmptyQueue(target),
             };
         }
         if let Some(pane) = &mut self.pane {
@@ -1960,7 +1960,7 @@ mod tests {
 
         assert_eq!(
             app.handle(key('y')),
-            AppEffect::DeleteQueue(QueueLocation::named(
+            AppEffect::DeleteEmptyQueue(QueueLocation::named(
                 std::path::Path::new("/data/asqr"),
                 "old"
             ))

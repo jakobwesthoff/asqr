@@ -75,6 +75,15 @@ pub fn read_if_present(path: &Path) -> io::Result<Option<Vec<u8>>> {
     }
 }
 
+/// `removed`, an error of `NotFound` read as success: the file or
+/// directory was gone before this process removed it.
+pub(super) fn remove_if_present(removed: io::Result<()>) -> io::Result<()> {
+    match removed {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        other => other,
+    }
+}
+
 /// What an archive entry holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Archived {

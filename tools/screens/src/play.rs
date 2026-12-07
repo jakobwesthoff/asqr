@@ -136,7 +136,7 @@ fn apply(app: &mut App, effect: AppEffect, scene: &Scene, number: usize, key: &K
         AppEffect::Edit(_) => Err(refused("opens an editor")),
         AppEffect::Switch(_) => Err(refused("switches the queue")),
         AppEffect::HideQueue(_) => Err(refused("hides a queue")),
-        AppEffect::DeleteQueue(_) => Err(refused("deletes a queue")),
+        AppEffect::DeleteEmptyQueue(_) => Err(refused("deletes a queue")),
         // The value changed in memory already; a picture never writes the person's settings file.
         AppEffect::SaveSetting(_) => Ok(()),
     }
