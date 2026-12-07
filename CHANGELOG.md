@@ -7,14 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- On Linux, the TUI scanned its inbox again and again for as long as it
-  was open: the inbox watcher took asqr's own reads of the inbox for
-  changes. It now ignores them. On Linux it also watches only the inbox
-  and no longer each file in it, as the watch of the inbox already
-  reports a file rewritten in place.
-
 ## [0.20.0] - 2026-12-07
 
 ### Added
@@ -76,6 +68,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the `--force` hint of `asqr queues hide` and of the queue switcher,
   now puts the name after `--` (`asqr queues hide --force -- -x`), so it
   runs as printed; before, the name was read as a flag.
+- On Linux, the TUI scanned its inbox again and again for as long as it
+  was open: the inbox watcher took asqr's own reads of the inbox for
+  changes. It now ignores them. On Linux it also watches only the inbox
+  and no longer each file in it, as the watch of the inbox already
+  reports a file rewritten in place.
 
 ## [0.19.0] - 2026-11-20
 
