@@ -2,7 +2,6 @@
 title: "Group the queue and history commands by what they act on"
 kind: feature
 component: cli
-status: blocked
 horizon: next
 origin: discussion
 tags: [ux]
@@ -72,7 +71,3 @@ asqr replay <ref>                   open one finished session
 - 2026-12-07, user: no special handling of old names; the skill and docs
   follow the new commands.
 - 2026-12-07, user: lands in 0.20.0, after the empty-queues item.
-
-## Relations
-
-- Depends on: [Delete empty named queues when their asqr quits and through backspace in the switcher](01M98KT8T9K28CXTC4011R9WPC-delete-empty-named-queues-when-their-asqr-quits-and-through-backspace.md)
