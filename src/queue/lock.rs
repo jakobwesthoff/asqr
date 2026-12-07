@@ -54,15 +54,45 @@ fn open_lock_file(location: &QueueLocation) -> io::Result<File> {
 }
 
 /// Opens the lock file at `path` in the queue at `location`, creating
-/// both where they are missing, as after `asqr prune` removed the queue.
+/// both where they are missing, as after `asqr prune` removed the queue,
+/// and again where the queue goes between the two.
 fn open_in_queue(location: &QueueLocation, path: &Path) -> io::Result<File> {
-    std::fs::create_dir_all(location.dir())?;
-    File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
+    open_in_queue_between(location, path, &mut || {})
+}
+
+/// How often [`open_in_queue_between`] makes the queue again.
+const OPEN_ATTEMPTS: u32 = 3;
+
+/// [`open_in_queue`] that calls `between` after the directory exists and
+/// before the file opens: tests remove the queue there.
+///
+/// A process that holds both locks of a queue and finds it empty removes
+/// it (`asqr prune`, an asqr quitting on it). That can happen between the
+/// two steps, which leaves the open without a directory. The directory is
+/// made again, as the next use of the queue would. The count is bounded
+/// so that a directory that keeps vanishing ends in its error.
+fn open_in_queue_between(
+    location: &QueueLocation,
+    path: &Path,
+    between: &mut dyn FnMut(),
+) -> io::Result<File> {
+    let mut attempt = 1;
+    loop {
+        std::fs::create_dir_all(location.dir())?;
+        between();
+        let opened = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path);
+        match opened {
+            Err(error) if error.kind() == io::ErrorKind::NotFound && attempt < OPEN_ATTEMPTS => {
+                attempt += 1;
+            }
+            other => return other,
+        }
+    }
 }
 
 /// The outcome of [`take`].
@@ -409,6 +439,39 @@ mod tests {
         let scratch = tempfile::tempdir().expect("temp dir");
         let location = QueueLocation::at(scratch.path().join("queue"));
         (scratch, location)
+    }
+
+    #[test]
+    fn a_queue_removed_while_its_lock_file_opens_is_made_again() {
+        let (_scratch, location) = queue();
+        location.create_layout().expect("layout");
+        let mut calls = 0;
+
+        let opened = open_in_queue_between(&location, &location.lock_file(), &mut || {
+            calls += 1;
+            if calls == 1 {
+                std::fs::remove_dir_all(location.dir()).expect("queue removed");
+            }
+        });
+
+        assert!(opened.is_ok(), "{opened:?}");
+        assert!(location.lock_file().is_file());
+    }
+
+    #[test]
+    fn a_queue_that_keeps_going_is_an_error_after_three_tries() {
+        let (_scratch, location) = queue();
+        location.create_layout().expect("layout");
+        let mut calls = 0;
+
+        let opened = open_in_queue_between(&location, &location.lock_file(), &mut || {
+            calls += 1;
+            std::fs::remove_dir_all(location.dir()).expect("queue removed");
+        });
+
+        let error = opened.expect_err("the queue never stays");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert_eq!(calls, 3);
     }
 
     #[test]
