@@ -23,7 +23,7 @@ use ratatui_image::errors::Errors;
 use ratatui_image::protocol::Protocol as Encoded;
 use ratatui_image::protocol::halfblocks::Halfblocks;
 use ratatui_image::protocol::iterm2::Iterm2;
-use ratatui_image::protocol::kitty::Kitty;
+use ratatui_image::protocol::kitty::{Kitty, KittyOptions};
 use ratatui_image::protocol::sixel::Sixel;
 use ratatui_image::{FilterType, FontSize, Resize};
 
@@ -252,7 +252,7 @@ impl Image {
 /// The cells a picture of `pixels` (width, height) takes in `available`
 /// cells of `font`: scaled to fill them as far as its proportions allow
 /// with `enlarge`, else at its natural size and shrunk only where it does
-/// not fit. This is `Resize::size_for` of ratatui-image 12.0.0 for
+/// not fit. This is `Resize::size_for` of ratatui-image 13.0.0-rc.4 for
 /// `Scale` and `Fit`, which takes a decoded picture only for its width
 /// and height; computed from the pixel size kept at the first decoding,
 /// it tells whether a new area needs a new encoding before anything is
@@ -342,13 +342,15 @@ fn fit_area_proportionally(
 /// and under the Kitty protocol under a new id from the run's book.
 ///
 /// It passes what `Picker::new_protocol` passes (ratatui-image
-/// 12.0.0 `picker.rs` l.265-300) but for the Kitty id and shared
-/// memory: the tmux wrapping, and compression only where the terminal
-/// said it inflates `o=z`. Shared memory stays off. The picker only
-/// reports it when the query asked for it, it works only with a terminal
-/// on the same machine, and every transmission leaves an object behind
-/// for the terminal to unlink. Without a background colour, a picture is
-/// padded with transparent pixels.
+/// 13.0.0-rc.4 `picker.rs`, `new_protocol_raw`) but for the Kitty id,
+/// shared memory and the cursor after a Sixel image: the tmux wrapping,
+/// and compression only where the terminal said it inflates `o=z`. Shared
+/// memory stays off, and asqr's query does not ask for it: it works only
+/// with a terminal on the same machine, and every transmission leaves an
+/// object behind for the terminal to unlink. `Sixel::new` saves and
+/// restores the cursor around an image one column wide, which works in
+/// every terminal. Without a background colour, a picture is padded with
+/// transparent pixels.
 fn encode(images: &Images, resized: DynamicImage, size: Size) -> Result<Encoding, Errors> {
     let graphics = images.graphics;
     let tmux = graphics.tmux_wrapped;
@@ -358,14 +360,10 @@ fn encode(images: &Images, resized: DynamicImage, size: Size) -> Result<Encoding
         Protocol::Iterm2 => Encoded::ITerm2(Iterm2::new(resized, size, tmux)?),
         Protocol::Kitty => {
             let kitty_id = HeldId::issued(&images.book);
-            let kitty = Kitty::new(
-                resized,
-                size,
-                kitty_id.id,
-                tmux,
-                graphics.kitty_compression,
-                false,
-            );
+            let mut options = KittyOptions::default();
+            options.is_tmux = tmux;
+            options.compress = graphics.kitty_compression;
+            let kitty = Kitty::new(resized, size, kitty_id.id, options);
             return with_kitty_id(kitty, kitty_id);
         }
     };
@@ -395,12 +393,11 @@ mod tests {
     use std::collections::BTreeSet;
     use std::fs;
 
-    use ratatui_image::picker::{Picker, ProtocolType};
+    use ratatui_image::picker::{Capability, Picker, ProtocolType};
 
     use super::super::testing::{self, placeholder_cells, sent_key, sent_size, transmission};
     use super::super::{CellSize, Graphics};
     use super::*;
-    use crate::terminal_env::TerminalEnv;
 
     /// Why the file at `path` does not decode, or `None` when it does.
     fn refused(path: &str) -> Option<String> {
@@ -780,7 +777,8 @@ mod tests {
 
     /// The protocol names an image by its id in the transmission and in
     /// every placeholder, the id's low three bytes as the foreground
-    /// colour (ratatui-image 12.0.0 `protocol/kitty.rs` l.132-143).
+    /// colour (ratatui-image 13.0.0-rc.4 `protocol/kitty.rs`,
+    /// `KittyProtoState::placeholder`).
     #[test]
     fn a_kitty_image_is_sent_under_the_id_its_book_issued() {
         let images = Images::with_ids(Graphics::KITTY, [0x00AB_CDEF]);
@@ -1041,34 +1039,42 @@ mod tests {
         }
     }
 
+    /// A picker that detected `protocol`, with the cells of
+    /// `Picker::halfblocks`. ratatui-image lets only a terminal's answer
+    /// choose the protocol, or a picker read back from its serialized form.
+    fn picker_for(protocol: ProtocolType) -> Picker {
+        let mut picker = serde_json::to_value(Picker::halfblocks()).expect("a picker serializes");
+        picker["protocol_type"] =
+            serde_json::to_value(protocol).expect("a protocol type serializes");
+        serde_json::from_value(picker).expect("a picker reads its own form")
+    }
+
     /// asqr takes the facts it builds protocols from out of ratatui-image's
     /// picker, and builds the Kitty protocol as the picker does where the
     /// divisor is 1, as for the red picture in its 2×2 cells, so the
     /// transmission is the same but for the id. A `Picker` takes the
     /// compression capability only from the terminal's answer to its
     /// query, so this compares the transmission without compression.
-    ///
-    /// Every `Picker` constructor runs `tmux set -p allow-passthrough on`
-    /// in a terminal that names tmux, and would change the pane the tests
-    /// run in. There the test checks nothing; outside tmux, as in CI, it
-    /// runs.
     #[test]
     fn asqr_s_protocols_are_built_from_what_ratatui_image_s_picker_found() {
-        if TerminalEnv::from_process().tmux_like_term() {
-            eprintln!("skipped: a Picker built here would set the tmux pane's passthrough");
-            return;
-        }
-        let mut picker = Picker::halfblocks();
-        assert_eq!(Graphics::from_picker(&picker), Graphics::HALF_BLOCKS);
-        picker.set_protocol_type(ProtocolType::Kitty);
-        assert_eq!(Graphics::from_picker(&picker), Graphics::KITTY);
+        assert_eq!(
+            Graphics::from_picker(&Picker::halfblocks(), &[]),
+            Graphics::HALF_BLOCKS
+        );
+        let picker = picker_for(ProtocolType::Kitty);
+        assert_eq!(Graphics::from_picker(&picker, &[]), Graphics::KITTY);
+        assert!(
+            Graphics::from_picker(&picker, &[Capability::KittyCompression]).kitty_compression,
+            "the terminal said it inflates"
+        );
         for (theirs, ours) in [
             (ProtocolType::Sixel, Protocol::Sixel),
             (ProtocolType::Iterm2, Protocol::Iterm2),
         ] {
-            let mut other = Picker::halfblocks();
-            other.set_protocol_type(theirs);
-            assert_eq!(Graphics::from_picker(&other).protocol, ours);
+            assert_eq!(
+                Graphics::from_picker(&picker_for(theirs), &[]).protocol,
+                ours
+            );
         }
 
         let area = Rect::new(0, 0, 2, 2);
@@ -1078,7 +1084,7 @@ mod tests {
             let after = id + command[id..].find(',').expect("more keys follow the id");
             format!("{}{}", &command[..id], &command[after + 1..])
         };
-        let mut ours = Images::new(Graphics::from_picker(&picker)).image(testing::red());
+        let mut ours = Images::new(Graphics::from_picker(&picker, &[])).image(testing::red());
         let theirs = picker
             .new_protocol(testing::red(), area.as_size(), Resize::Fit(None))
             .expect("a red picture encodes");

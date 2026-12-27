@@ -20,6 +20,9 @@ Amended by [100. Keep the files a finished session showed](0100-keep-the-files-a
 
 Amended by [113. Watch the inbox through kqueue on macOS, with a watch per file](0113-watch-the-inbox-through-kqueue-on-macos-with-a-watch-per-file.md)
 
+Amended by [119. Find tmux through the graphics query](0119-find-tmux-through-the-graphics-query.md):
+the version of `ratatui-image`
+
 ## Context
 
 The tool uses clap, anyhow and thiserror, and other crates where they

@@ -3973,7 +3973,11 @@ warning for it.
 - The protocol is detected once at start, by querying the terminal. A
   terminal that answers nothing within 5 seconds gets the block
   rendering, also where its environment names a terminal with the
-  iTerm2 protocol.
+  iTerm2 protocol. A terminal that accepts the Kitty query but is known
+  to lack the Unicode placeholders asqr draws Kitty images with, by the
+  name it gives itself (iTerm2, WezTerm, Konsole, Contour, Zellij), gets
+  another protocol it answered with, or the block rendering. Konsole
+  always gets the block rendering.
 - When the query got no answer within its 5 seconds, or inside tmux
   with more than one client attached, whose terminals each answer,
   asqr discards what arrives on its input before it reads keys, until
@@ -4087,22 +4091,32 @@ warning for it.
   client shows at start gets its images as blocks until asqr restarts.
   With more than one client attached, asqr discards late answers to the
   query (section 8.8).
-- Without `TMUX`, when `TERM` starts with `tmux` or `TERM_PROGRAM` is
-  `tmux`, as after ssh from a tmux pane, asqr cannot ask that tmux and
-  queries the terminal through tmux's passthrough. Such a tmux counts as
-  having passthrough `on` (section 8.8). Where that tmux passes nothing
-  on, as from a pane with `on` that is hidden at start, the start waits
-  the query's 5 seconds and images show as blocks.
-- Whenever `TERM` starts with `tmux` or `TERM_PROGRAM` is `tmux`, the
-  pane's `allow-passthrough` is set to `on` while asqr detects the
-  protocol. asqr reads the pane's own value first (`tmux show-options
-  -p`) and puts it back once detection is done, or unsets it again when
-  the pane had none of its own. Where asqr sets `all` for Kitty images,
-  it puts the value back when it quits instead, after it deleted its
-  images. Without a tmux server, or with a tmux before 3.3 that has no
-  such option, there is nothing to put back, and asqr sets no `all`.
+- The query itself finds tmux (ADR 119): tmux answers the first round of
+  it, and asqr then queries the terminal through tmux's passthrough. That
+  also holds without `TMUX`, as after ssh from a tmux pane, where asqr
+  cannot ask that tmux about its pane. Such a tmux counts as having
+  passthrough `on` (section 8.8). Where that tmux passes nothing on, as
+  from a pane with `on` that is hidden at start, the start waits the
+  query's 5 seconds and images show as blocks.
+- tmux takes the first round of the query for the pane's title. In a
+  tmux pane, or where `TERM` starts with `tmux` or `TERM_PROGRAM` is
+  `tmux`, asqr pushes the title before the query and pops it after, also
+  under `--no-title`.
+- When tmux answered, the pane's `allow-passthrough` is set to `on` while
+  asqr detects the protocol. In a tmux pane, or where `TERM` or
+  `TERM_PROGRAM` names tmux, asqr reads the pane's own value before the
+  query (`tmux show-options -p`) and puts it back once detection is done,
+  or unsets it again when the pane had none of its own. Where asqr sets
+  `all` for Kitty images, it puts the value back when it quits instead,
+  after it deleted its images. Without a tmux server, or with a tmux
+  before 3.3 that has no such option, there is nothing to put back, and
+  asqr sets no `all`.
 - Known limitation: the pane's passthrough is on while the query runs,
   or `all` while asqr runs, and asqr killed in that window leaves it so.
+- Known limitation: after ssh from a tmux pane with a `TERM` that does
+  not name tmux, the query finds tmux, but asqr does not expect it. The
+  pane's title then stays what tmux took from the query, where asqr sets
+  none itself.
 - Talqi's glyphs inside tmux follow the client's terminal (section 7.5),
   and so does the progress, which goes out in the passthrough wrapper;
   the terminal title goes to tmux plainly (section 7.9).

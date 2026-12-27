@@ -4,7 +4,7 @@
 
 //! Kitty images that something was drawn over (ADR 48).
 //!
-//! ratatui-image 12.0.0 draws a Kitty image as cells of the
+//! ratatui-image 13.0.0-rc.4 draws a Kitty image as cells of the
 //! placeholder character, and only the first cell of each image row
 //! carries the diacritics for its row, its column and the high byte of the
 //! image's id. The cells after it carry none: by the Kitty spec they take
@@ -232,7 +232,7 @@ mod tests {
     use ::image::DynamicImage;
     use ratatui::widgets::Widget;
     use ratatui_image::protocol::Protocol as Encoded;
-    use ratatui_image::protocol::kitty::Kitty;
+    use ratatui_image::protocol::kitty::{Kitty, KittyOptions};
 
     use super::super::testing::{draw_kitty, kitty_positions};
     use super::*;
@@ -251,9 +251,7 @@ mod tests {
             DynamicImage::new_rgba8(1, 1),
             IMAGE.as_size(),
             ID,
-            false,
-            false,
-            false,
+            KittyOptions::default(),
         )
         .expect("a picture of one pixel encodes");
         Encoded::Kitty(kitty)
@@ -307,12 +305,13 @@ mod tests {
 
     /// The table is the spec's, as ratatui-image draws it: the row marks of
     /// a column as tall as the table, and the high byte marks of all 256
-    /// ids that differ in it.
+    /// ids that differ in it. An id of 0 names no image, so each id has a
+    /// low bit set.
     #[test]
     fn the_diacritics_are_those_ratatui_image_draws() {
         let column = Rect::new(0, 0, 1, 297);
         let mut buf = Buffer::empty(column);
-        draw_kitty(&mut buf, 0, column);
+        draw_kitty(&mut buf, 1, column);
         for (y, mark) in (0..).zip(DIACRITICS) {
             // The first cell carries the transmission before its marks.
             let symbol = buf[(0, y)].symbol();
@@ -323,7 +322,7 @@ mod tests {
         let cell = Rect::new(0, 0, 1, 1);
         for (high, mark) in (0..=u8::MAX).zip(DIACRITICS) {
             let mut buf = Buffer::empty(cell);
-            draw_kitty(&mut buf, u32::from(high) << 24, cell);
+            draw_kitty(&mut buf, u32::from(high) << 24 | 1, cell);
             assert_eq!(buf[(0, 0)].symbol().chars().last(), Some(mark), "{high}");
         }
     }

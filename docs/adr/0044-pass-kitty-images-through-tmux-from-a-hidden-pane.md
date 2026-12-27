@@ -21,6 +21,9 @@ a session no client shows
 Amended by [111. Warn when tmux sends no focus reports](0111-warn-when-tmux-sends-no-focus-reports.md):
 the question to tmux at start also asks for `focus-events`
 
+Amended by [119. Find tmux through the graphics query](0119-find-tmux-through-the-graphics-query.md):
+ratatui-image sets `on` when tmux answers its query, not by `TERM`
+
 ## Context
 
 - tmux with `allow-passthrough on` passes escape sequences only from a

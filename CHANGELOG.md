@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- asqr draws images with ratatui-image 13.0.0-rc.4. It finds tmux by
+  asking the terminal instead of by `TERM` and `TERM_PROGRAM`, so images
+  show inside tmux also where neither names it.
+
+### Fixed
+
+- Images in iTerm2 go out in iTerm2's own protocol. iTerm2 accepts the
+  Kitty query without being able to place Kitty images in cells, and asqr
+  took it for a terminal with Kitty graphics.
+- Images in iTerm2 on a Retina display are sized for the display's
+  pixels, not for half of them.
+- Inside Zellij, asqr no longer picks the Kitty protocol, which Zellij
+  accepts but does not show in cells.
+
 ## [0.21.0] - 2026-12-27
 
 ### Changed

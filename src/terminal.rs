@@ -219,7 +219,7 @@ fn run_tui(
     ratatui::crossterm::style::force_color_output(true);
 
     let env = TerminalEnv::from_process();
-    // Every `Picker` constructor turns passthrough on for the pane. This
+    // The graphics query turns passthrough on for a tmux pane. This
     // guard gives the pane its own setting back once the picker is built,
     // or as asqr ends when the pane gets `all` for Kitty images (spec
     // section 8.9). Made first, it is dropped last, so the deletes of the
@@ -259,7 +259,7 @@ fn run_tui(
     let glyphs = Glyphs::for_terminal(&env, tmux.as_ref());
     tracing::info!(?glyphs, "glyphs for Talqi's emblem");
     let mut graphics = if may_query_protocol(&env, tmux.as_ref()) {
-        query_graphics(tmux.as_ref())
+        query_graphics(&env, tmux.as_ref())
     } else {
         tracing::info!("tmux cannot forward the graphics query; using half blocks");
         Graphics::HALF_BLOCKS
@@ -270,7 +270,7 @@ fn run_tui(
     } else {
         pane.restore();
     }
-    graphics.passthrough = settle_passthrough(&env, tmux.as_ref(), set_all);
+    graphics.passthrough = settle_passthrough(&graphics, &env, tmux.as_ref(), set_all);
     tracing::info!(
         protocol = ?graphics.protocol,
         cell = %format!("{}x{}", graphics.cell.width, graphics.cell.height),
@@ -575,21 +575,34 @@ fn tick_queues(
 /// that may come after the query read its own. Silence and an answer
 /// without graphics both give half blocks; only reading or writing the
 /// terminal fails, and gives them too.
-fn query_graphics(tmux: Option<&TmuxState>) -> Graphics {
+///
+/// ratatui-image asks once without tmux's passthrough wrapper, and again
+/// inside it when tmux answers the first round. tmux takes the Kitty query
+/// of that first round for the pane's title, so where `env` says tmux may
+/// answer, the title is pushed before the query and popped after it.
+fn query_graphics(env: &TerminalEnv, tmux: Option<&TmuxState>) -> Graphics {
     let options = QueryStdioOptions {
         timeout_ms: i32::try_from(QUERY_WAIT.as_millis()).expect("5000 ms fit an i32"),
+        // asqr sends no image through shared memory (`graphics::image`).
+        kitty_shared_memory_object: None,
         ..QueryStdioOptions::default()
     };
+    let keeps_title = env.expects_tmux();
+    if keeps_title {
+        write_around_the_query(PUSH_WINDOW_TITLE);
+    }
     let started = Instant::now();
     let queried = Picker::from_query_stdio_with_options(options);
     let query_took = started.elapsed();
+    if keeps_title {
+        write_around_the_query(POP_WINDOW_TITLE);
+    }
     let graphics = match &queried {
-        Ok(picker) => {
-            if let Some(reason) = half_blocks_reason(picker.protocol_type(), picker.capabilities())
-            {
+        Ok((picker, capabilities)) => {
+            if let Some(reason) = half_blocks_reason(picker.protocol_type(), capabilities) {
                 tracing::info!(reason, "no graphics protocol detected; using half blocks");
             }
-            Graphics::from_picker(picker)
+            Graphics::from_picker(picker, capabilities)
         }
         Err(error) => {
             tracing::warn!(%error, "could not query the graphics protocol; using half blocks");
@@ -601,6 +614,16 @@ fn query_graphics(tmux: Option<&TmuxState>) -> Graphics {
         discard_late_answers_on_stdin();
     }
     graphics
+}
+
+/// Writes `sequence`, which saves or gives back the title around the
+/// graphics query. The run goes on without it, with a title tmux may have
+/// taken from the query.
+fn write_around_the_query(sequence: &[u8]) {
+    let mut out = io::stdout();
+    if let Err(error) = out.write_all(sequence).and_then(|()| out.flush()) {
+        tracing::warn!(%error, "could not keep the title over the graphics query");
+    }
 }
 
 /// Gives the terminal back when dropped: gives back the title asqr
@@ -628,6 +651,11 @@ struct TerminalGuard<W: Write> {
 const PUSH_TITLE: &[u8] = b"\x1b[22;0t";
 /// Takes back what [`PUSH_TITLE`] saved.
 const POP_TITLE: &[u8] = b"\x1b[23;0t";
+
+/// Pushes the window title alone, which in tmux is the pane's title.
+const PUSH_WINDOW_TITLE: &[u8] = b"\x1b[22;2t";
+/// Pops what [`PUSH_WINDOW_TITLE`] pushed.
+const POP_WINDOW_TITLE: &[u8] = b"\x1b[23;2t";
 
 /// Writes `title` as the window and the icon title (OSC 0), after pushing
 /// the terminal's own title before the first one. asqr calls it only once
@@ -1073,15 +1101,18 @@ fn log_window_size() {
 /// Why the queried picker draws images in half blocks, for the log, or
 /// `None` when it speaks a graphics protocol.
 ///
-/// A picker without any capability got no answer it could use: none
-/// within the query's wait, or one without a cell size, which the
-/// graphics protocols need. With capabilities, the terminal answered and
-/// named none of the protocols, and the environment hinted at none.
+/// Without a cell size among the capabilities, the picker got no answer it
+/// could use: none within the query's wait, or one that lacks the size the
+/// graphics protocols need. With one, the terminal answered and named none
+/// of the protocols, or only one it is known to draw wrongly.
 fn half_blocks_reason(protocol: ProtocolType, capabilities: &[Capability]) -> Option<&'static str> {
     if protocol != ProtocolType::Halfblocks {
         return None;
     }
-    Some(if capabilities.is_empty() {
+    let has_cell_size = capabilities
+        .iter()
+        .any(|capability| matches!(capability, Capability::CellSize(..)));
+    Some(if !has_cell_size {
         "the terminal answered the graphics query without a cell size, or not at all"
     } else {
         "the terminal named no graphics protocol asqr speaks"
@@ -1864,20 +1895,20 @@ mod tests {
         );
     }
 
-    /// A picker that found no graphics protocol says why in the log: with
-    /// no capability at all the terminal gave no usable answer, which
-    /// includes a timeout and an answer without a cell size.
+    /// A picker that found no graphics protocol says why in the log:
+    /// without a cell size the terminal gave no usable answer, which
+    /// includes a timeout.
     #[test]
     fn the_log_says_why_images_are_half_blocks() {
+        for unusable in [&[][..], &[Capability::Kitty]] {
+            assert_eq!(
+                half_blocks_reason(ProtocolType::Halfblocks, unusable),
+                Some("the terminal answered the graphics query without a cell size, or not at all"),
+                "{unusable:?}"
+            );
+        }
         assert_eq!(
-            half_blocks_reason(ProtocolType::Halfblocks, &[]),
-            Some("the terminal answered the graphics query without a cell size, or not at all")
-        );
-        assert_eq!(
-            half_blocks_reason(
-                ProtocolType::Halfblocks,
-                &[Capability::CellSize(Some((10, 20)))]
-            ),
+            half_blocks_reason(ProtocolType::Halfblocks, &[Capability::CellSize(10, 20)]),
             Some("the terminal named no graphics protocol asqr speaks")
         );
         for protocol in [
