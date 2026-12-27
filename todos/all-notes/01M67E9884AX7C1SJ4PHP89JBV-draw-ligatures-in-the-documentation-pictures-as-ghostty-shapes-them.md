@@ -2,6 +2,7 @@
 title: "Draw ligatures in the documentation pictures as Ghostty shapes them"
 kind: chore
 component: project
+horizon: someday
 origin: discussion
 tags: [ux]
 ---
@@ -41,6 +42,13 @@ with plain pictures, then the shaper re-renders the pictures with ligature pairs
 most, by a search for the pairs; the guide's branch has 48 scenes since
 2026-11-01, not searched again), and Jakob reviews only those.
 Rejected: before the guide, not at all, no date.
+
+Parked on 2026-12-27, after the guide had merged: Jakob wants to look at
+it again when there is an occasion.
+
+## Revisit when
+
+The guide's website gets its design, where the pictures show large.
 
 ## Relations
 
