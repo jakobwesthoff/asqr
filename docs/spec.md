@@ -2747,6 +2747,13 @@ On an option row (vim style plus arrows):
 | `q`, `ctrl-c` | quit, keeping the draft; in the context pane `q` goes back |
 | `?` | help |
 
+- A question opens with the cursor on its answer (ADR 118): on the
+  selected option, an untouched default included, and on the first one in
+  option order where a `multi` has several; else on the own answer where
+  it is the pick, whose field then has the keys; else on the first row.
+  This holds when a session opens, from its draft too, on every way to
+  the question from another tab, and in a replay (section 7.11). `enter`
+  right away so keeps a default or an earlier pick.
 - A pick beyond `max` in a `multi` goes through; the count beside the
   hint turns yellow (section 7.2).
 - `enter` on the last question moves on to the review tab.
@@ -3402,8 +3409,10 @@ keeps the session and shows its own notice instead.
   position of every entry that reads as before (section 8.1). A row
   that is gone, such as an own answer turned off, gives way to the row
   in its place, or the last one when fewer are left, which is entered as
-  if the cursor moved there. For a session the person has had on screen,
-  the message "<title> changed on disk and was reloaded" says so, with the
+  if the cursor moved there. In a session not on screen yet, a cursor
+  still on the row its question opened on goes to the row the question
+  opens on in the new file (section 7.6). For a session the person has
+  had on screen, the message "<title> changed on disk and was reloaded" says so, with the
   id for a session without a title. A session counts as on screen from the
   first frame that shows it without an overlay or the dialog of an invalid
   session over it. A session not on screen yet, such as one waiting behind

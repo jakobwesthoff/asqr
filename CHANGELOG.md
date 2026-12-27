@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A question opens with the cursor on its answer instead of the first
+  row: on the option you picked, on the default while you have not
+  touched the question, or in the own answer where that is your pick.
+  `enter` right after coming to a question keeps that answer, where it
+  picked the first option of a `single` before. A `multi` with several
+  options selected opens on the first of them, and a question without an
+  answer on its first row. A replay does the same.
+
 ## [0.20.0] - 2026-12-07
 
 ### Added

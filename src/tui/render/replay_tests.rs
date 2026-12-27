@@ -325,8 +325,8 @@ fn dim(buf: &ratatui::buffer::Buffer, text: &str) -> bool {
 #[test]
 fn unpicked_options_are_dim_and_the_pick_is_not() {
     let mut app = replay_app(HistoryOutcome::Sent);
-    // The cursor stands on the first option, so the pick is not the row
-    // the fill covers.
+    // Off the pick the replay opens on, so the fill does not cover it.
+    app.handle(key(KeyCode::Up));
     let backend = screen(&app, 120, 30);
     let buf = backend.buffer();
 
@@ -334,15 +334,16 @@ fn unpicked_options_are_dim_and_the_pick_is_not() {
     assert!(dim(buf, "C Split"), "its label too");
     assert!(!dim(buf, "(•) 2."), "the pick is not dim");
     assert_eq!(look_at(buf, "(•)").0, theme::chosen().fg.expect("a colour"));
-    app.handle(key(KeyCode::Down));
 }
 
 #[test]
 fn the_cursor_row_keeps_its_fill_on_an_unpicked_option() {
-    let backend = screen(&replay_app(HistoryOutcome::Sent), 120, 30);
+    let mut app = replay_app(HistoryOutcome::Sent);
+    // From the pick the replay opens on to the option above it.
+    app.handle(key(KeyCode::Up));
+    let backend = screen(&app, 120, 30);
     let buf = backend.buffer();
 
-    // The cursor starts on the first option, which is not the pick.
     let cell = &buf[find(buf, "A Dark terminal")];
 
     assert!(
