@@ -11,28 +11,34 @@ tags: [ux]
 Raised with the user in asqr on 2026-12-07 (session
 `01M98JZKNHRSBA7P7BT1MK1TH7`). The goal of cleaning up queues is shorter
 lists: the switcher, the start picker and `asqr queues` show 18 queues on
-the user's machine, many not used for weeks. A queue leaves the lists only
-through `asqr queues hide` or `backspace` in the switcher (ADR 0108).
+the user's machine, many not used for weeks. A queue with history leaves
+the lists only through `asqr queues hide` or `backspace` in the switcher
+and the start picker (ADR 0108), or through `asqr queues delete <name>`,
+which deletes the history with it (ADR 0116).
 The user put both questions below off and wants them kept open.
 
 ## Context
 
-- asqr records no last-use time. `active` is written once when a queue is
-  made and never touched again (spec 5.11).
+- asqr records no last-use time. The first use of a queue writes
+  `active`, and later uses leave an existing one as it is (spec 5.11).
+  Only the first use after `asqr queues hide` writes it again.
 - History, results and kept files stay in every option; nothing here
   deletes data.
-- An empty named queue is deleted when the asqr watching it quits and on
-  `backspace` in the switcher (ADR 114); this todo covers the queues with
-  history.
+- An empty named queue is deleted when the asqr watching it quits, on
+  `backspace` in the switcher and the start picker (ADR 0114) and by
+  `asqr queues delete --empty` (ADR 0116); this todo covers the queues
+  with history.
 
 ## Options
 
 **Where the last use comes from**
 
-- The newest session in the queue, from the ULIDs in inbox, outbox,
-  archive and the bundle names. No new file and right for every existing
-  queue. A queue without sessions falls back to the time of `active`.
-  Recommended in the session.
+- The newest session in the queue, from the ULIDs in the archive names,
+  the months in the bundle names and the files in inbox and outbox. Those
+  are named by session id, which an asker can choose freely, so there the
+  modification time has to serve where the id is no ULID. No new file and
+  right for every existing queue. A queue without sessions falls back to
+  the time of `active`. Recommended in the session.
 - Touch `active` on every use (`ask`, a start, a switch). Cheap to read,
   but queues from before the change all look equally old, and asqr 0.16
   and earlier never touch it.

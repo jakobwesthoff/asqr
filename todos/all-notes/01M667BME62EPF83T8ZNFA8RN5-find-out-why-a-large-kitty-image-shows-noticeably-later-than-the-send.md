@@ -30,8 +30,10 @@ He asked for this todo on 2026-10-30 (asqr session
     felt noticeably slower than the smaller ones that were scaled
     automatically. I am not sure that what you measure is the same as
     what the actual render cycle costs afterwards."
-- Screenshots and numbers are in the conductor logbook of 2026-10-30,
-  `~/playground/2026_10_30_asqr-todos-worked-off-by-agents/plans/kitty/`.
+- Screenshots, numbers and the demo were in the conductor logbook of
+  2026-10-30, `2026_10_30_asqr-todos-worked-off-by-agents/plans/kitty/`.
+  It is no longer under `~/playground` on this Mac (2026-12-27), so the
+  demo has to be found or written again.
 - Since ADR 80, asqr sends a Kitty image it enlarges 3 times or more
   (with cells of 15×39) at a third of its cells' pixels, a ninth of the
   bytes, and the terminal enlarges it the rest of the way. How that
@@ -56,7 +58,8 @@ He asked for this todo on 2026-10-30 (asqr session
   6000×6000 image is shrunk. Both still go out at full cell size, so ADR
   80 has not changed what the field test felt.
 - asqr logs only the draw and the write of a frame that sends an image
-  (`src/tui/run.rs:411-432`, `debug`, ADR 83); nothing after the write.
+  (`src/tui/run.rs`, `run`, around line 493, `debug`, ADR 83); nothing
+  after the write.
 - The demo's "asqr scales" mode (`plans/kitty/kitty_scaling.rs` in the
   logbook) is the path from before ADR 80, and its tour leaves out the
   6000×6000 gradient. Before measuring, the demo gets a mode that

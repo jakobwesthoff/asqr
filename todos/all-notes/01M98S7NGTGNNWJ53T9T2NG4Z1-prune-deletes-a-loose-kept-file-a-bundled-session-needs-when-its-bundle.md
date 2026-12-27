@@ -20,8 +20,17 @@ that must stay from `strays_of_staying_bundles`, which calls
 `bundled_strays` returns an empty list when `list_entries` fails, and
 skips a session entry whose `read_entry` fails. A loose file older than
 the cutoff that only such a bundle's sessions show is then pushed to
-`unneeded` and removed. Established by reading the code at `d71bfae`,
-not reproduced.
+`unneeded` and removed. So is a younger one that a loose session leaving
+in the same prune shows. Reproduced on 2026-12-27 at `8170d08` in a test
+that calls `prune` with a bundle of garbage bytes, one without read
+permission and one with a corrupt session entry: the file was deleted
+each time and `prune` reported success.
+
+`asqr history delete` has the same gap through `prune_session`, which
+also asks `strays_of_staying_bundles`. The command refuses to run while a
+bundle cannot be listed (`run_session` in `src/cli/prune.rs`), so there
+only a corrupt entry in a bundle that can be listed gets through (read in
+the code; only `prune_session` itself was tested).
 
 The loose copy is needed only where the bundle lacks the file, which
 happens for sessions bundled by an asqr that knew no kept files, or
@@ -39,8 +48,10 @@ is gone for good.
 The compaction's sweep (`src/queue/compact/sweep.rs`) already judges
 the same question strictly: an unreadable bundle, session entry or
 loose session stops it, and a link to nothing is not counted as gone.
-Have prune's kept-file removal use that judgement instead of its own
-copy of the rule, so the two cannot drift apart again. If prune must
+Have the kept-file removal of `prune` and `prune_session` use that
+judgement instead of their own copy of the rule, so they cannot drift
+apart again. It has to leave out the bundles and sessions that the same
+call removes, which the sweep has no need for. If prune must
 keep its own pass, it stops on an unreadable bundle and names it, as
 the sweep does. `bundled_strays` is then only used by the bundling,
 where an empty answer only means a file is not added.

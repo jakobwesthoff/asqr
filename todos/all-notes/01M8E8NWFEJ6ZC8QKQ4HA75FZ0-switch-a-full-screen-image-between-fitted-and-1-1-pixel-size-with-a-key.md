@@ -23,12 +23,15 @@ rendered at the wrong size, which is what a person checks it for.
   it too.
 - The key switches between fitted and 1:1 for the image shown, and the
   key hints and the help name it. The key itself is still to choose: `1`
-  is the usual one in image viewers, if no other binding of the full-screen
-  view takes it (`src/tui/session.rs`, `pane_key`, where `z` steps
-  through the full-screen views).
+  is the usual one in image viewers, and it is free in the full-screen
+  view and the focused pane (`src/tui/session.rs`, `pane_key`, and
+  `src/tui/scroll.rs`, `scroll`, read on 2026-12-27). Without the pane's
+  focus, `1` to `9` pick options.
 - 1:1 needs the terminal's cell size in pixels to know how many cells an
-  image takes. An image larger than the view at 1:1 shows its top left
-  part, or scrolls, which is what the related todo covers.
+  image takes: `Graphics::cell` (`src/graphics/mod.rs`) has it. With half
+  blocks no image pixel matches a screen pixel, so 1:1 means nothing
+  there. An image larger than the view at 1:1 shows its top left part, or
+  scrolls; the related todo covers scrolling down, not sideways.
 
 ## Done when
 

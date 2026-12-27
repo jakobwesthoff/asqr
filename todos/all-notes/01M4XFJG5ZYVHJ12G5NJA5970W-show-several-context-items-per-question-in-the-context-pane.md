@@ -93,8 +93,12 @@ against the passage, and tighten the passage where agents strayed.
   field. Digits pick options on the question rows (`src/tui/session.rs`,
   `command`), so they are free only while the pane has the focus.
 - How an option's items combine with the question's while the cursor is
-  on that option: instead of them (as option images do today) or in
-  front of them.
+  on that option: instead of them (as an option's `context` does today)
+  or in front of them. Since 0.21.0 a question opens with the cursor on
+  its picked or default option (ADR 118), so with "instead of them" a
+  question whose default option has its own `context` opens on that, and
+  the question's items show only once the cursor is on a row without
+  one.
 - A limit on items per question, if any.
 - Whether options keep a limit of one item each, now that several items
   are meant for the question as a whole.

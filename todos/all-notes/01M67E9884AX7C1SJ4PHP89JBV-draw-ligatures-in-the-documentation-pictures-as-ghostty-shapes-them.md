@@ -21,8 +21,9 @@ and does not change.
 
 ## Sketch (lead, 2026-10-30)
 
-- Shape each row with `rustybuzz` (a pure-Rust port of HarfBuzz) and
-  the features `calt`, `clig` and `liga`: consecutive cells of one
+- Shape each row with `harfrust` (a pure-Rust port of HarfBuzz, 0.16.2 on
+  2026-12-27, not tried yet; `rustybuzz`, named here first, is archived
+  and points to it) and the features `calt`, `clig` and `liga`: consecutive cells of one
   face (regular, bold, italic, bold italic) form a run, and a glyph from
   a fallback font (DejaVu, Noto) ends a run. Ghostty's own rules for
   where a run ends are read from its source, as the cell metrics were.
@@ -31,14 +32,15 @@ and does not change.
   cell wide or draw one glyph across several cells; both can be drawn.
 - Tests: `->`, `=>` and `!=` come out as ligatures; a picture of
   one code line compared with a screenshot of the same line in Ghostty.
-- Size: about 150 to 250 lines with tests. `rustybuzz` becomes a
+- Size: about 150 to 250 lines with tests. `harfrust` becomes a
   dependency of the tool only, not of asqr.
 
 ## Decision (Jakob, 2026-10-31, in the chat)
 
 After the guide merges: the guide goes in with plain pictures, then the
 shaper re-renders the pictures with ligature pairs (17 of 44 scenes at
-most, by a search for the pairs), and Jakob reviews only those.
+most, by a search for the pairs; the guide's branch has 48 scenes since
+2026-11-01, not searched again), and Jakob reviews only those.
 Rejected: before the guide, not at all, no date.
 
 ## Relations

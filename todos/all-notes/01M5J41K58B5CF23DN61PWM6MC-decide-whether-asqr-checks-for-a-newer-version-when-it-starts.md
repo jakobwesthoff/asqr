@@ -85,8 +85,10 @@ The user's direction, not final:
 The screen exists (`src/tui/first_start.rs`, ADR 106) and asks
 `keep_files` only. It iterates the `QUESTIONS` array, which has one entry,
 and keeps one picked value per question, so the update question is a second
-entry with its own text and a `Setting`. What the screen asks is decided
-as follows:
+entry with its own text and a `Setting`. Two places still assume one
+question: the lead text `LEAD` says "one setting needs your answer", and
+`save` keeps only the notice of the last setting it saved. What the screen
+asks is decided as follows:
 
 - The screen shows when no settings file exists, and a file that exists
   never triggers it. A setting added to the screen gets no second
@@ -113,7 +115,8 @@ as follows:
 - The HTTP client: asqr has none (`Cargo.toml`, `Cargo.lock`). TLS in
   Rust usually brings C or assembly (`ring`, `aws-lc-rs`), which the
   rule of no dependency that is not Rust where a Rust one serves
-  touches; spawning `curl` needs no dependency. Startup never waits for
+  touches. A build from source needs a C compiler already, for libwebp
+  (ADR 100). Spawning `curl` needs no dependency. Startup never waits for
   the network: a background thread with short timeouts.
 
 ## Re-checked (Jakob, 2026-10-31, in the chat)

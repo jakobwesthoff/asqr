@@ -55,10 +55,20 @@ or own text that was dropped) cannot be told from the result.
 
 On a `single` question, typing into the own-answer row makes the own answer the chosen one, whether the pick it replaces is an untouched default or an option the person chose, so the typed text reaches the result as `custom` and a default does not silently win. Picking another option afterwards is still possible and leaves the typed text in its field, as `backspace` on a cleared pick does today.
 
-This reverses a design choice: ADR 8 lists "typing that selects the own answer on single-choice questions" among the rejected options, and spec section 4.2 says "the option counts while it is chosen". A new ADR records the decision and amends ADR 8, and the spec text follows.
+This reverses a design choice: ADR 8 lists "typing that selects the own answer on single-choice questions" among the rejected options, ADR 71 says "Typing still never deselects a chosen option", and spec section 4.2 says "the option counts while it is chosen". A new ADR records the decision and amends ADR 8 and ADR 71, and the spec text follows.
+
+## Where it sits in the code
+
+Read in the code on 2026-12-27. `store_edit` in `src/tui/session.rs` keeps every edit of the own answer, a paste and a text from the external editor (`ctrl-g`) included, and leaves a chosen option chosen.
+
+Since 0.21.0 a question opens with the cursor on its answer (ADR 118, `e36a20c`, `start_row`). That does not change what counts: a person who types over a default and comes back to the question lands on the default, since the typed text is not the pick. Once typing selects the own answer, the same rule puts them into their own text.
+
+## Open questions
+
+- What counts when the person types over a pick and then deletes the whole text again: the earlier pick or default comes back, or the question is left without an answer. The decisions do not cover it.
 
 ## Done when
 
-- A test per path: typing over an untouched default, typing over an option the person picked, picking another option after typing (typed text stays), moving on with `→`, `←`, `l` and `enter`, and a draft round trip.
+- A test per path: typing over an untouched default, typing over an option the person picked, picking another option after typing (typed text stays), moving on with `→`, `←`, `l` and `enter`, coming back to the question (the cursor is in the own answer, ADR 118), and a draft round trip.
 - The test `a_chosen_option_wins_over_typed_text_until_the_own_answer_is_picked` in `src/tui/session.rs` is rewritten to the new behaviour.
-- A new ADR amends ADR 8, `docs/spec.md` section 4.2 is updated, and the CHANGELOG has an entry.
+- A new ADR amends ADR 8 and ADR 71, `docs/spec.md` section 4.2 is updated, and the CHANGELOG has an entry.

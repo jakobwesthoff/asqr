@@ -48,19 +48,29 @@ Skill text (the core of this todo):
   a session counts as handled only when every note has a reply (in a
   follow-up session or in the chat).
 - Add a closing check before the agent ends a turn or a task: `asqr
-  status --json --since <age>` and read every answered session whose
-  notes have not been answered.
+  status --json --since <age>`, then `asqr result <id>` for every
+  answered session whose notes have not been answered. `status` lists
+  only ids and statuses, no notes, and the 10 newest unless `--limit`
+  says otherwise; `answered_total` shows whether some are missing.
 
 Tool support, worth discussing (it makes the check reliable instead of
 relying on the agent's memory across compactions):
 
 - `asqr status` reports answered sessions whose result nobody fetched
-  yet (asqr already knows when `wait` or `result` delivered a result).
+  yet. asqr does not record this today: `wait` and `result` print the
+  result and leave no trace (`print_result` in `src/cli/wait.rs`), and
+  ADR 116 states that asqr cannot tell whether an agent fetched a
+  result. It would have to start recording it.
 - A way for the agent to mark a session's notes as handled, so `status`
   can list "answered, notes not handled" after a compaction or restart.
-- `asqr ask` on an info-only session prints a hint that notes may come
-  back and a wait is due, like the existing hint about notes on
-  `wait`.
+
+Already there: `asqr ask` without `--wait` prints a hint after every
+session, an info-only one too, that the person can answer any item with
+a note and that a wait is due (`wait_for_it` in `src/cli/hint.rs`, since
+0.15.0, `9fada6c`), and `wait` and `result` name the items that carry a
+note (`notes` in the same file). Both cases happened after that release,
+so another hint of this kind is not enough. Which asqr version the agent
+ran in the two cases was not recorded.
 
 ## Open questions
 

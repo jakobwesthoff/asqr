@@ -10,42 +10,44 @@ tags: [ux]
 Requested by the user on 2026-10-15. asqr's documentation is the README
 (what asqr is, install, flags), the specification (`docs/spec.md`, which
 describes behaviour precisely but reads as a spec, not a guide) and the
-skill that `asqr skill` prints for agents. There is no guide that shows a
+skill that `asqr skill` prints for agents. There is no guide on main that shows a
 person how asqr looks and how to work with it, and no step-by-step
-description of setting it up with an agent. The tool that draws the
-guide's pictures exists: `tools/screens`, run with `just screens`
-(ADR 89, its README in `tools/screens/README.md`). What remains is the
-guide itself and the pictures it needs.
+description of setting it up with an agent. The guide is written, but on
+the branch `user-guide-prep` (abf50b2, 2026-11-01), which is not merged.
+
+The branch has the guide as the ntropy vault `docs/guide`: 21 pages, 48
+pictures that `just guide-pictures` draws from the scenes in
+`tools/screens/scenes/`, the agent setup, the task patterns, Talqi on the
+start page, real images in the context pane, and two checks,
+`tests/guide_keys.rs` (the key table against spec 7.6, keys only) and
+`tests/guide_links.rs` (table of contents, links, pictures). Read with git
+on 2026-12-27, not built or tested then.
 
 ## What remains
 
-- The guide as an ntropy vault, with its pages (layout and views to be
-  proposed, following ntropy's own `docs/website`).
-- The full tour of scenes in `tools/screens/scenes/` (see the decision
-  below); the tool has five starter scenes: the help, the session list,
-  the empty queue, a question with a diff beside it, the queue switcher.
-- The key table against spec 7.6, with a check that fails when they
-  differ.
-- The agent setup and the task patterns, each with its pictures.
-- Talqi on the guide's start page.
-- Real images in the context pane instead of half blocks (decision
-  below).
-- Ligatures as Ghostty shapes them with `calt`/`clig`/`liga`; needs a
-  pure-Rust shaper such as rustybuzz.
+- Merge main into the branch. On 2026-12-27 a trial merge with 0.21.0 had
+  one conflict, a test in `tools/screens/src/scene.rs`; an edit of this
+  todo on main since then conflicts with the branch's copy of it as well.
+- Bring the pages up to 0.21.0. Known to be out of date, from a search and
+  spot reading, so there may be more:
+  - `asqr compact`, `asqr prune`, `asqr queues remove` and `--removed` are
+    `asqr history compact`, `asqr history prune`, `asqr queues hide` and
+    `--hidden`; `asqr history delete` and `asqr queues delete` are missing.
+  - `backspace` in the queue switcher and the start picker deletes a
+    queue that holds nothing and hides any other.
+  - A pick past `max` is no longer refused (ADR 112).
+  - A question opens with the cursor on its answer (ADR 118).
+  - `asqr history --all` next to `--queue` or `--dir` lists that queue only.
+  - Inside tmux, asqr sends images again after a session switch and warns
+    when `focus-events` is off (ADR 110, ADR 111).
+- Draw every picture again with `just guide-pictures`.
+- The website, a step of its own: a Pages workflow that exports
+  `docs/guide` with `ntropy --vault docs/guide -n site -o dist --strict`,
+  and a site theme.
 
-## What the guide should cover
-
-- How asqr works, with screenshots of the real screens: the empty queue,
-  a session with its tabs, options, own answers and notes, the context
-  pane beside and below, the review tab, the help, the session list.
-- Precise explanations of the interaction, including the less obvious
-  keys. Example the user named: `ctrl-u`/`ctrl-d` (and
-  `pgup`/`pgdn`) page the context pane even while it does not have
-  the focus (`src/tui/scroll.rs`, the doc comment of `scroll`), while
-  the line keys only scroll a focused pane.
-- How to bring asqr into agents: the skill (`asqr skill`), where the
-  queue lives, how an agent writes a session and reads the result, with
-  a worked example for Claude Code and others.
+Left out on purpose: a check that the committed pictures match what the
+code draws, and one that the guide's help-text keys match
+`src/tui/render/keys.rs`.
 
 ## Decisions
 
@@ -107,7 +109,7 @@ guide itself and the pictures it needs.
 - 2026-10-30, Jakob: **later, real images:** as the tool draws the PNG
   itself, it can paste the actual picture into the context pane where
   asqr places an image, instead of half blocks, once asqr's drawing
-  reports where it placed one.
+  reports where it placed one. Done on the branch (d941b37).
 - 2026-10-30, Jakob: **the full tour:** every screen: the empty queue, a
   session with its tabs, options, own answers and notes, context beside
   and below, full screen, diffs unified and side by side, the review tab,
@@ -134,15 +136,11 @@ guide itself and the pictures it needs.
 
 - New sessions written for the guide go to `examples/sessions/`, so the
   README examples and the pictures share sources.
-- The key table follows spec 7.6; a check that fails when they differ
-  is cheap and goes in with the guide.
 - `Cargo.toml` excludes `docs/` and `assets/` from the crate, so links
   from the README into the guide are absolute GitHub URLs.
-- The vault's layout (one note per screen or per topic) and its
-  `ntropy` views are the plan's to propose, following ntropy's own
-  `docs/website`.
-- Scenes that finish a session (the "sent" notice) need the tool to play
-  an inbox on a temporary queue; it refuses such keys today.
+- The guide's vault has no views, as ntropy's own `docs/website` has
+  none: the sidebar follows the tags `guide/<section>` and the `site`
+  order of each note.
 
 ## Relations
 

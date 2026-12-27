@@ -19,11 +19,12 @@ a part of it to copy only that is a possible phase 2, not part of this.
 - **Where the key works.** Jakob left it open: only in the full-screen
   view (`z`), whenever the pane has focus, or everywhere a pane shows.
 - **Which key.** Jakob suggested `y` (yank) if it is free. Read in the
-  code on 2026-12-09: in the session view `y` is unbound; it is "yes" only
-  in confirmation dialogs (`src/tui/switcher.rs:278`, the hide-queue
-  dialog in `src/tui/app.rs`). The pane's keys are in `pane_key`
-  (`src/tui/session.rs:1243`) and the full-screen keys next to `z`
-  (`src/tui/session.rs:1249-1252`, `:1507`).
+  code on 2026-12-27: in the session view `y` is unbound; it is "yes" only
+  in the dialog that confirms hiding or deleting a queue
+  (`Switcher::handle` in `src/tui/switcher.rs`, around line 278). The keys
+  of the focused pane and the full-screen view are in `pane_key`
+  (`src/tui/session.rs`, around line 1252, `z` around line 1258), the keys
+  on the question's rows in `command` (same file, `z` around line 1516).
 - **What is copied per entry type.** `code` and `ansi`: the text, for
   `ansi` without its escape sequences. `markdown`: the source, not the
   rendering. `diff`: the new side, the old side, or a unified diff.
@@ -35,5 +36,9 @@ a part of it to copy only that is a possible phase 2, not part of this.
   `arboard`) works only on the machine asqr runs on. The key should show
   a short confirmation either way, since nothing else shows that it
   worked.
-- The help overlay (`?`) and the user guide todo list every key, so both
-  name the new one.
+- The help overlay (`?`), the key table in `docs/spec.md` section 7.6 and
+  the planned user guide list every key, so all three name the new one.
+
+## Relations
+
+- Relates to: [Write a user guide with screenshots, every key and the agent setup](01M50JVCC635YS0REQGD31MBBQ-write-a-user-guide-with-screenshots-every-key-and-the-agent-setup.md), it lists every key

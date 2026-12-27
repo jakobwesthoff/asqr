@@ -46,7 +46,7 @@ graphics protocol detected" with its reason, "discarded late
 answers", "allow-passthrough all").
 
 Terminals: Ghostty, kitty, WezTerm (also over ssh), iTerm2 (3.6.7 or
-later for native sextants, 3.5 or later for Kitty), foot or
+later for native sextants), foot or
 `xterm -ti vt340`, Konsole, VS Code, Windows Terminal, Terminal.app (the
 quadrant fallback), and `NO_COLOR` with Kitty. Each without tmux and in
 tmux 3.4 or later (pane `on` and `all`), plus tmux with two clients
@@ -85,18 +85,21 @@ attached, and a tmux before 3.4 if one is at hand.
   memory stays flat when sessions with images are opened and closed
   repeatedly).
 - WezTerm gets the iTerm2 protocol, Konsole blocks.
-
-The same list is in the logbook
-`~/playground/2026_10_15_asqr-maskottchen/99-manuelle-pruefung.md`.
+- iTerm2 gets the iTerm2 protocol (spec section 8.8). ratatui-image
+  12.0.0 probably picks Kitty there: iTerm2 answers the Kitty query but
+  has no unicode placeholders, and 12.0.0 rules Kitty out only for
+  WezTerm and Konsole (read in its `src/picker.rs`, 2026-12-27, not
+  reproduced; fixed upstream in 13.0.0-rc.2).
+- On a Retina display, images in iTerm2 may come out at half their size
+  under the iTerm2 protocol
+  (https://github.com/ratatui/ratatui-image/issues/231, fixed upstream
+  in 13.0.0-rc.0).
 
 ## Decision (Jakob, 2026-10-31, in the chat)
 
-The checks wait for the final ratatui-image 12.0.0, as this todo says;
-asqr pins 12.0.0-rc.3. Rejected: running them on rc.3 now and repeating
-only the query rows later. Until then the overlay dimming (ADR 84) and
-the replay (ADR 101) stay unchecked in real terminals. The other
-questions prepared on 2026-10-31 (the emblem in quadrant-only terminals
-such as Terminal.app, images under an overlay) come with the results.
-
-The final 12.0.0 is in asqr since 2026-12-27, with the same source as
-rc.3, so the checks can run.
+The checks waited for the final ratatui-image 12.0.0. It is in asqr since
+`b10af7d` (2026-12-27), with the same source as rc.3, so they can run.
+The overlay dimming (ADR 84) and the replay (ADR 101) are not checked in
+real terminals yet either. The other questions prepared on 2026-10-31
+(the emblem in quadrant-only terminals such as Terminal.app, images under
+an overlay) come with the results.

@@ -47,7 +47,8 @@ only):
 - Against: the caption is always reachable without it, and the skill
   steers agents away from long captions. Every key adds to the key maps
   of pane, question and full-screen view, the key bar, the help and the
-  spec. `c` is not checked for conflicts yet.
+  spec. `c` is free in the question, the focused pane and the full-screen
+  view; only `ctrl-c` is bound (`src/tui/session.rs`, 2026-12-27).
 
 ## Open questions
 

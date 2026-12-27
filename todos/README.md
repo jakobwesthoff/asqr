@@ -94,9 +94,7 @@ those citations change with it (`rg -i <ulid>` finds them).
 
 ## Milestones
 
-- `milestone/v0-11`: release 0.11.0, the context pane (phase 1) with
-  format version 2, full Markdown in question texts, the wrapped own
-  answer and the session note on the review tab
+None open.
 
 ## Related repositories
 

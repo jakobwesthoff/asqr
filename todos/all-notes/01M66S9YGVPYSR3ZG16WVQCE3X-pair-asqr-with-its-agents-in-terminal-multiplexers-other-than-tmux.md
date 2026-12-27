@@ -21,10 +21,13 @@ room left for other multiplexers later ("later, keep open").
 
 ## Context
 
-- The seam is the `Tmux` trait in `src/pairing.rs`: the session name, the
-  pin read and written through the session's environment, the pane of the
-  asqr that holds a lock. A second multiplexer would need the same three
-  things.
+- Another multiplexer would be a further variant of the `Multiplexer`
+  enum in `src/pairing.rs`, which has `None` and `Tmux`. The `Tmux` trait
+  only runs tmux commands, so tests can answer for tmux. Pairing takes
+  three things from tmux: the session name, the pin read and written
+  through the session's environment, and the pane of the asqr that holds
+  a lock, which the lock file names (`Holder` in `src/queue/lock.rs`). A
+  second multiplexer would need the same three things.
 - Outside tmux everything keeps working; pairing is convenience on top
   (ADR 0085).
 
@@ -42,6 +45,17 @@ day: zellij documents no per-session variable asqr could write, so a pin
 as tmux has would have to live in a file under the data root; pairing
 through `ZELLIJ_SESSION_NAME` alone would need no pin. Rejected for now:
 zellij by session name, zellij with a pin, zellij and GNU screen.
+
+## Zellij since then (checked 2026-12-27)
+
+Zellij sets `ZELLIJ_SESSION_ID` in every pane since 0.46.1 (2026-11-24).
+It identifies the session and stays the same when the session is renamed,
+while `ZELLIJ_SESSION_NAME` keeps the old name in panes that were open
+before the rename (https://zellij.dev/documentation/integration.html).
+Pairing by name alone would therefore split a renamed session between two
+queues; the id would not. The command line of zellij 0.46.2 still has no
+command that sets a variable for a session. Read in zellij's
+documentation and source, not tried.
 
 ## Revisit when
 
