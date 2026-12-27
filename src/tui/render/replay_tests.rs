@@ -302,11 +302,12 @@ fn the_status_line_words_every_way_a_session_can_have_ended() {
 
 #[test]
 fn the_time_is_written_as_a_weekday_a_date_and_the_minute() {
-    let time = std::time::SystemTime::from(
+    let time = std::time::SystemTime::try_from(
         "2026-10-29T16:41:07Z"
             .parse::<jiff::Timestamp>()
             .expect("a timestamp"),
-    );
+    )
+    .expect("a system time");
 
     assert_eq!(
         crate::tui::replay_time_text(time, &jiff::tz::TimeZone::UTC),

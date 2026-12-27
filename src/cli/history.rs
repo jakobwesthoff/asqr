@@ -204,7 +204,7 @@ fn cut(title: &str, room: usize) -> String {
 fn when_text(entry: &HistoryEntry, zone: &TimeZone) -> String {
     jiff::Timestamp::try_from(entry.finished)
         .unwrap_or(jiff::Timestamp::UNIX_EPOCH)
-        .to_zoned(zone.clone())
+        .to_zoned_datetime(zone.clone())
         .strftime("%d %b %H:%M")
         .to_string()
 }

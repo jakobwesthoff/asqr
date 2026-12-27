@@ -40,7 +40,7 @@ fn session(title: &str) -> String {
 fn text(time: SystemTime) -> String {
     let zoned = jiff::Timestamp::try_from(time)
         .expect("a timestamp")
-        .to_zoned(jiff::tz::TimeZone::system());
+        .to_zoned_datetime(jiff::tz::TimeZone::system());
     rfc3339(&zoned)
 }
 

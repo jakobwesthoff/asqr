@@ -27,7 +27,8 @@ fn running_as_root() -> bool {
 }
 
 fn at(text: &str) -> SystemTime {
-    SystemTime::from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+    SystemTime::try_from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+        .expect("a system time")
 }
 
 fn millis(time: SystemTime) -> u64 {

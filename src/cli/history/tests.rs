@@ -11,7 +11,8 @@ use super::*;
 use crate::queue::{EntryPlace, EntryRef};
 
 fn at(text: &str) -> SystemTime {
-    SystemTime::from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+    SystemTime::try_from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+        .expect("a system time")
 }
 
 /// An entry finished at `when` (UTC) in the queue `/q`.

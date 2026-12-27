@@ -96,10 +96,10 @@ pub fn short_sha(sha: &str) -> String {
 /// `modified`, an RFC 3339 time, as the replay writes times in `zone`;
 /// the text itself where it is no time.
 pub fn modified_text(modified: &str, zone: &TimeZone) -> String {
-    modified.parse::<jiff::Timestamp>().map_or_else(
-        |_| modified.to_owned(),
-        |time| replay_time_text(SystemTime::from(time), zone),
-    )
+    modified
+        .parse::<jiff::Timestamp>()
+        .and_then(SystemTime::try_from)
+        .map_or_else(|_| modified.to_owned(), |time| replay_time_text(time, zone))
 }
 
 /// `time` as the replay's status line writes it, in `zone`: `Thu 29 Oct
@@ -107,7 +107,7 @@ pub fn modified_text(modified: &str, zone: &TimeZone) -> String {
 pub fn replay_time_text(time: SystemTime, zone: &TimeZone) -> String {
     jiff::Timestamp::try_from(time)
         .unwrap_or(jiff::Timestamp::UNIX_EPOCH)
-        .to_zoned(zone.clone())
+        .to_zoned_datetime(zone.clone())
         .strftime("%a %d %b %H:%M")
         .to_string()
 }

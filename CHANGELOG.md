@@ -16,6 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   picked the first option of a `single` before. A `multi` with several
   options selected opens on the first of them, and a question without an
   answer on its first row. A replay does the same.
+- asqr draws images with the final ratatui-image 12.0.0, whose code is
+  that of the 12.0.0-rc.3 it used before.
+- With patine 2.3.0, Markdown renders a few rare inputs differently: the
+  first of two footnote definitions with the same label counts, where the
+  last did; a task marker needs a space, a tab or the end of the line
+  after it, so `- [x]*a*` is a plain list item; and lists nest about 50
+  levels deep, where they nested 64.
+- The other dependencies are updated to their latest versions, among them
+  notify 9.0.1, jiff 1.1.1 and zip 9.10.1. unicode-width
+  stays at 0.2.2 until a ratatui release counts halfwidth sound marks the
+  way 0.2.3 does.
 
 ## [0.20.0] - 2026-12-07
 

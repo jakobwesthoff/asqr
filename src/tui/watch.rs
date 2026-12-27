@@ -24,7 +24,9 @@ use notify_debouncer_full::notify::event::{AccessKind, AccessMode, EventKind};
 use notify_debouncer_full::notify::{
     self, RecommendedWatcher, RecursiveMode, Watcher, WatcherKind,
 };
-use notify_debouncer_full::{DebounceEventResult, Debouncer, RecommendedCache, new_debouncer};
+use notify_debouncer_full::{
+    Config, DebounceEventResult, Debouncer, RecommendedCache, new_debouncer_opt,
+};
 
 use crate::queue::QueueLocation;
 
@@ -51,9 +53,13 @@ pub fn watch_inbox(
     let inbox = location.inbox();
     let (signals, received) = mpsc::channel();
     let from_debouncer = signals.clone();
-    // An `ask` writes a temp file and renames it, several events for one
-    // drop; the debouncer turns them into a single sync.
-    let mut debouncer = new_debouncer(DEBOUNCE, None, move |events: DebounceEventResult| {
+    // The debouncer's own event mask leaves out every access; notify's
+    // default keeps the close after a write, which ends a rewrite in place
+    // (ADR 117).
+    let config = Config::default()
+        .with_timeout(DEBOUNCE)
+        .with_notify_config(notify::Config::default());
+    let on_events = move |events: DebounceEventResult| {
         match events {
             // Every report starts a sync, which opens the inbox and reads
             // its files. inotify reports those opens, so a burst of them
@@ -65,7 +71,11 @@ pub fn watch_inbox(
             Err(errors) => tracing::warn!(?errors, "the inbox watcher reported errors"),
         }
         let _ = from_debouncer.send(Signal::Changed);
-    })?;
+    };
+    // An `ask` writes a temp file and renames it, several events for one
+    // drop; the debouncer turns them into a single sync.
+    let mut debouncer =
+        new_debouncer_opt::<_, RecommendedWatcher, _>(config, on_events, RecommendedCache::new())?;
     debouncer.watch(&inbox, RecursiveMode::NonRecursive)?;
     // A watch of its own on a file is what kqueue needs to see a rewrite,
     // and what breaks inotify: when a rename replaces a watched file,

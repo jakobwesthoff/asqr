@@ -275,13 +275,13 @@ impl SessionResult {
 
 /// `time` as RFC 3339 with its offset and whole seconds, the form results
 /// use: `2026-09-27T17:05:12+02:00`.
-pub fn rfc3339(time: &jiff::Zoned) -> String {
+pub fn rfc3339(time: &jiff::ZonedDateTime) -> String {
     time.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
 /// The current local time in the form [`rfc3339`] writes.
 pub fn now_rfc3339() -> String {
-    rfc3339(&jiff::Zoned::now())
+    rfc3339(&jiff::ZonedDateTime::now())
 }
 
 #[cfg(test)]
@@ -572,7 +572,7 @@ mod tests {
 
     #[test]
     fn formats_times_as_rfc_3339_with_the_offset() {
-        let zoned: jiff::Zoned = "2026-09-27T17:05:12+02:00[Europe/Berlin]"
+        let zoned: jiff::ZonedDateTime = "2026-09-27T17:05:12+02:00[Europe/Berlin]"
             .parse()
             .expect("test time parses");
 

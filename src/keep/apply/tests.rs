@@ -209,7 +209,8 @@ fn a_reask_with_identical_bytes_gets_its_own_entry() {
 
 /// The moment `text` names.
 fn at(text: &str) -> SystemTime {
-    SystemTime::from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+    SystemTime::try_from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+        .expect("a system time")
 }
 
 #[test]

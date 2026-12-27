@@ -49,7 +49,10 @@ takes unicode-width 0.2.3 or newer.
   that get rendered", makes `Span::width` count through `CellWidth`. It
   keeps the extra cell, so it does not fix this.
 - Reported upstream on 2026-11-01:
-  https://github.com/ratatui/ratatui/issues/2886. Watch it for a fix.
+  https://github.com/ratatui/ratatui/issues/2886. Closed on 2026-11-02:
+  ratatui PR #2892 fixes it on `main` by requiring unicode-width 0.2.3,
+  and a maintainer names ratatui-core 0.1.3 as the release that ships it.
+  On 2026-12-27 the newest release was still 0.1.2.
 
 ## What lifting the pin takes
 
@@ -62,4 +65,4 @@ the pin; the release that lifts it says so.
 
 ## Relations
 
-- Blocked by: a ratatui-core release that counts the halfwidth sound marks once under unicode-width 0.2.3
+- Blocked by: the release of ratatui-core 0.1.3

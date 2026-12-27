@@ -17,7 +17,8 @@ fn queue() -> (tempfile::TempDir, QueueLocation) {
 
 /// A point in time from an RFC 3339 text.
 fn at(text: &str) -> SystemTime {
-    SystemTime::from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+    SystemTime::try_from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+        .expect("a system time")
 }
 
 fn millis(time: SystemTime) -> u64 {

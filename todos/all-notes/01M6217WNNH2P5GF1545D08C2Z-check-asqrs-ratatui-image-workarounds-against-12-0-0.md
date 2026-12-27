@@ -1,17 +1,16 @@
 ---
-title: "Move ratatui-image from 12.0.0-rc.3 to its final release"
+title: "Check asqr's ratatui-image workarounds against 12.0.0"
 kind: chore
 component: tui
-status: blocked
 origin: request
 ---
-# Move ratatui-image from 12.0.0-rc.3 to its final release
+# Check asqr's ratatui-image workarounds against 12.0.0
 
-asqr pins the release candidate `ratatui-image = "=12.0.0-rc.3"`
-(`Cargo.toml`), since cargo picks a pre-release only when it is named
-exactly. The user asked on 2026-10-28 to track the move to a final
-release and to drop asqr's workarounds that the new version makes
-unnecessary.
+asqr depends on the final ratatui-image 12.0.0 since 2026-12-27. The
+user asked on 2026-10-28 to drop asqr's workarounds that the final
+release makes unnecessary; that check is what remains. The `src/` of
+12.0.0 is identical to that of 12.0.0-rc.3 (`diff -rq` of the two crates,
+2026-12-27).
 
 ## State on 2026-10-28
 
@@ -55,17 +54,12 @@ for the image caption.
 
 ## Done when
 
-asqr depends on a final ratatui-image release, `just check` passes, the
-real-terminal checks of todo 01M51VD1CY4XM1PSF63S0JGP45 (Check image
-handling and the emblem in real terminals) pass with it, and each
-workaround above is removed or has a comment saying why it stays.
+The real-terminal checks of todo 01M51VD1CY4XM1PSF63S0JGP45 (Check image
+handling and the emblem in real terminals) pass, and each workaround
+above is removed or has a comment saying why it stays.
 
 ## State on 2026-10-30
 
 Jakob brought this todo back from the parked ones (asqr session 01M6628SFCCK00ENY6YV0XQZR1). The
 crates.io API still lists 12.0.0-rc.3 (2026-10-18) as the newest version;
 no final 12.0.0 exists, so the blocker holds.
-
-## Relations
-
-- Blocked by: a final ratatui-image 12.0.0 release

@@ -2,7 +2,6 @@
 title: "Check image handling and the emblem in real terminals"
 kind: chore
 component: tui
-status: blocked
 origin: implementation
 tags: [ux, field-test]
 ---
@@ -99,6 +98,5 @@ the replay (ADR 101) stay unchecked in real terminals. The other
 questions prepared on 2026-10-31 (the emblem in quadrant-only terminals
 such as Terminal.app, images under an overlay) come with the results.
 
-## Relations
-
-- Depends on: [Move ratatui-image from 12.0.0-rc.3 to its final release](01M6217WNNH2P5GF1545D08C2Z-move-ratatui-image-from-12-0-0-rc-3-to-its-final-release.md)
+The final 12.0.0 is in asqr since 2026-12-27, with the same source as
+rc.3, so the checks can run.

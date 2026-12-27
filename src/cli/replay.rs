@@ -245,7 +245,7 @@ fn print_candidates(candidates: &[EntryRef]) {
             .unwrap_or_else(|| entry.id.clone());
         let when = jiff::Timestamp::try_from(entry.ulid.datetime())
             .unwrap_or(jiff::Timestamp::UNIX_EPOCH)
-            .to_zoned(zone.clone())
+            .to_zoned_datetime(zone.clone())
             .strftime("%d %b %H:%M");
         eprintln!(
             "{}",

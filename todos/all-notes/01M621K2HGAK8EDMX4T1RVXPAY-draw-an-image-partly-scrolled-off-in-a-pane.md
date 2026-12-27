@@ -59,5 +59,5 @@ the todo.
 ## Revisit when
 
 A pane needs to scroll an image together with other content, or the
-caption layout is reconsidered. The move to a final ratatui-image
-release (todo 01M6217WNNH2P5GF1545D08C2Z) may change the `sliced` API.
+caption layout is reconsidered. The final ratatui-image 12.0.0 has the
+same `sliced` API as the release candidate described above.

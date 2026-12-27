@@ -17,7 +17,8 @@ use crate::queue::{
 // =========================================================
 
 fn at(text: &str) -> SystemTime {
-    SystemTime::from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+    SystemTime::try_from(text.parse::<jiff::Timestamp>().expect("a timestamp"))
+        .expect("a system time")
 }
 
 fn ulid_at(text: &str, random: u128) -> Ulid {
