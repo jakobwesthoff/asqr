@@ -33,8 +33,8 @@ Inside tmux it is the title of asqr's pane. `--no-title` leaves the title alone.
 
 ## Progress
 
-Some terminals also show how much of the current session you have answered. You
-need no setting for it:
+Some terminals also show how much of the current session you have answered.
+Outside tmux you need no setting for it:
 
 - Ghostty from 1.2.0 and iTerm2 from 3.6.6 show a bar in the window.
 - Windows Terminal shows a ring on the tab.
@@ -43,7 +43,8 @@ need no setting for it:
 Other terminals show no progress. Inside tmux it needs the settings
 [below](#inside-tmux).
 
-A question with a default counts as answered, also before you touch it.
+The progress counts a question with a default as answered, even before you
+touch it.
 
 ## Inside tmux
 
@@ -65,7 +66,8 @@ Then make them take effect:
 
 The first line lets asqr reach your terminal. With `on` instead of `all`, tmux
 passes things on only while you see asqr's pane, so you can miss notifications
-that arrive while you work in another window. tmux knows `all` from version 3.4.
+that arrive while you work in another window. tmux knows `all` from version
+3.4. In tmux 3.3, write `on`.
 
 The second line tells asqr when you come back to it. An image that arrives while
 your terminal shows another tmux session gets lost. In terminals with the Kitty

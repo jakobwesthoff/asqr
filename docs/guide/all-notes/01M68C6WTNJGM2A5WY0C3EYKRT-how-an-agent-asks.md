@@ -12,9 +12,10 @@ own to ask you something. To answer questions you need none of it.
 ## The path of a session
 
 1. The agent writes its questions into a session file, in JSON.
-2. `asqr ask <file>` checks the file, puts a copy into the queue and prints
-   the session's id. When no asqr is running for that queue, it warns the
-   agent, which can then ask you to start one.
+2. `asqr ask <file>` checks the file, puts a copy into the queue, the
+   directory your asqr watches, and prints the session's id. When no asqr is
+   running for that queue, it warns the agent, which can then ask you to start
+   one.
 3. The session shows up in your asqr. You answer and submit it.
 4. `asqr wait <id>` has been waiting for that. It prints your answers as JSON
    and ends, and the agent goes on.
@@ -70,26 +71,27 @@ release." It could write this file, `questions.json`:
 }
 ```
 
-This is the session on the pictures of [Get
-started](01M68ASRJ527YVE41S9V50YXQW-get-started.md). A few fields decide what you
-see:
+This is the session in the pictures of [Get
+started](01M68ASRJ527YVE41S9V50YXQW-get-started.md). These are the fields to
+know:
 
-- `kind` is the kind of question: `single` to pick one option, `multi` to
-  pick several, `text` for a typed answer, and `info` for an item that only
-  tells you something.
-- `default` marks the option the agent recommends, which is selected from the
+- `asqr` is the version of the file format, currently 2.
+- `kind` is the kind of question: `single` to pick one option, `multi` to pick
+  several, `text` for a typed answer, and `info` for an item that only tells
+  you something.
+- `default` marks the option the agent recommends, which is picked from the
   start.
 - `custom` adds a row for an answer of your own.
-- `length` sets the counter of a typed answer. It is a guide, and asqr
-  refuses no text because of it.
+- `length` sets the counter of a typed answer. It is a guide, and asqr refuses
+  no text because of it.
 
 A question or an option can also carry a `context`, the diff, file or image
 you see beside the question. `asqr skill context` describes it.
 
 > [!TIP]
-> To write a session file yourself, start from the skeleton that `asqr new`
-> prints. `asqr validate <file>` reports mistakes before you ask, and `asqr
-> schema` prints the JSON Schema.
+> To write a session file yourself, start from the example session that `asqr
+> new` prints. `asqr validate <file>` reports mistakes before you ask, and
+> `asqr schema` prints the JSON Schema.
 
 ## Asking and waiting
 

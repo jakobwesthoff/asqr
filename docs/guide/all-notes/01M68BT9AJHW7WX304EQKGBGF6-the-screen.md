@@ -79,11 +79,12 @@ the screen. Keep pressing `↑` or `↓`, and asqr scrolls to the rest.
 
 ## Messages and keys at the bottom
 
-The last line names the keys that work where the cursor is, so it changes when
-you start typing. On a narrow terminal it leaves some of them out, and `?`
-shows them all.
+The last line, the key bar, names the keys that work where the cursor is, so
+it changes when you start typing. On a narrow terminal it leaves some of them
+out, and `?` shows them all.
 
-The line above it is for messages. It tells you, for example, that your answers
-were sent or why a key did nothing. A message stays until you press the next
-key. When there is none, the line tells you about sessions that wait in
-[another queue](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md).
+The line above it is the status line, which is for messages. It tells you, for
+example, that your answers were sent or why a key did nothing. A message stays
+until you press the next key. When there is none, the line tells you about
+sessions that wait in [another
+queue](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md).

@@ -25,7 +25,7 @@ flags of one, and `asqr --version` prints the version.
 | `--no-notify` | Sends no desktop notification when a session arrives. |
 | `--no-bell` | Does not ring the terminal bell when a session arrives. |
 | `--no-title` | Leaves the terminal title alone. |
-| `--layout auto\|beside\|below` | Shows context beside or below the question. `auto` is the default and picks by the shape of your terminal. |
+| `--layout auto\|beside\|below` | Shows context beside or below the question, whatever the `Context` setting says. `auto` picks by the shape of your terminal. |
 
 ### Look at finished sessions
 
@@ -104,7 +104,7 @@ asks](01M68C6WTNJGM2A5WY0C3EYKRT-how-an-agent-asks.md) shows them at work.
 | `asqr result <id>` | Prints the result if it is there, without waiting. |
 | `asqr withdraw <id>` | Takes a waiting session back and prints its result, with the status `withdrawn`. |
 | `asqr schema` | Prints the JSON Schema of session files. |
-| `asqr skill` | Prints the instructions for agents that come with asqr. |
+| `asqr skill` | Prints the skill, the instructions for agents that come with asqr. |
 | `asqr skill <part>` | Prints one part of them, such as `context`. |
 
 | Flag | Command | What it does |

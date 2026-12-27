@@ -97,9 +97,9 @@ result.
 
 ### Can I see later what I answered?
 
-Yes. `asqr history` lists your finished sessions, and `asqr replay <REF>`
-opens one again with your answers, using the reference from that list.
-[History and
+Yes. `asqr history` lists the finished sessions of your queue, and with
+`--all` those of every queue. `asqr replay <REF>` opens one again with your
+answers, using the reference from that list. [History and
 replay](01M68KBBY1Y1YB4YFQ8WC37QP5-history-and-replay-look-at-what-you-answered.md)
 explains both.
 
@@ -110,6 +110,18 @@ them, and every command that deletes them needs `--yes`. [Keeping files,
 compact and
 prune](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md) shows
 how to clean up.
+
+### How do I update asqr?
+
+With Homebrew, run `brew upgrade asqr`. If you built it with `cargo`, run
+`cargo install asqr` again. If you downloaded a binary, replace it with the
+one from the [latest
+release](https://github.com/jakobwesthoff/asqr/releases/latest).
+
+Then quit asqr and start it again, so that the new version runs. If you
+installed the skill as a file, [install it
+again](01M68C6WTY7EK8Q9RB1MCWSFM3-the-skill-and-other-agents.md#install-the-skill-as-a-file)
+too.
 
 ## When something does not work
 
@@ -128,6 +140,10 @@ Look at the line above the keys at the bottom. If it says something like `1
 session waits in default`, press `w`, move to that queue and press `enter`.
 asqr then shows the session.
 
+If there is no such line, run `asqr queues` in another terminal. It lists your
+queues, how many sessions wait in each and which asqr watches it. When another
+asqr watches the queue with your session, answer it there.
+
 To avoid this the next time, start asqr and your agent the same way: both
 in plain terminals, or both in one tmux session.
 [Queues](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md)
@@ -141,7 +157,7 @@ for the bell, which asqr rings when a session arrives.
 
 If you use tmux, it also has to let the notification through. [Inside
 tmux](01M68C1XVP8WV9Z6NWRJ1BEWT8-notifications-the-terminal-and-tmux.md#inside-tmux)
-gives the line for your tmux configuration.
+gives the lines for your tmux configuration.
 
 > [!NOTE]
 > Sessions that were already waiting when you started asqr do not trigger a
@@ -152,9 +168,8 @@ gives the line for your tmux configuration.
 Your terminal cannot show images, or tmux does not let them through. asqr
 then draws the image with blocks instead. To see the real image:
 
-- Use a terminal that shows images, such as Ghostty, kitty, iTerm2 or
-  WezTerm.
-- In tmux, add the line from [Inside
+- Use a terminal that shows images, such as Ghostty, kitty, iTerm2 or WezTerm.
+- In tmux, add the lines from [Inside
   tmux](01M68C1XVP8WV9Z6NWRJ1BEWT8-notifications-the-terminal-and-tmux.md#inside-tmux)
   to your configuration.
 
@@ -163,16 +178,12 @@ can show.
 
 ### An image stays blank in tmux
 
-Most likely the image arrived while you were looking at something else in
-tmux, and it never reached your terminal. asqr sends it again when you come back, but
-only if tmux reports that you did. Add this to your tmux configuration:
-
-```
-set -g focus-events on
-```
-
-After tmux has read the new configuration, detach from the session and
-attach again, so that the change takes effect.
+Most likely the image arrived while your terminal showed something else in
+tmux, and it got lost. In Ghostty and kitty, for example, asqr sends it again
+when you come back, but only if tmux reports that you did. [Inside
+tmux](01M68C1XVP8WV9Z6NWRJ1BEWT8-notifications-the-terminal-and-tmux.md#inside-tmux)
+has the setting for that, `focus-events`, and the steps to make it take
+effect.
 
 ### asqr says another asqr is watching this queue
 
@@ -225,14 +236,13 @@ tell your agent to ask once more.
 
 ### A setting does not change
 
-In the settings pane, `←`/`→` do nothing on a row that says `set by`, such
-as `set by ASQR_LAYOUT`. The setting then comes from the flag or variable
-named there. Start asqr without it, and you can change the setting in the
-pane.
-[Settings](01M68C1XVEMX1D38GK6GY0V1NZ-settings.md#a-setting-a-flag-or-a-variable-holds)
+In the settings pane, `←`/`→` do nothing on a row that says `set by`, such as
+`set by ASQR_LAYOUT`. The setting then comes from the flag or variable named
+there. Start asqr without it, and you can change the setting in the pane.
+[Settings](01M68C1XVEMX1D38GK6GY0V1NZ-settings.md#when-a-setting-does-not-change)
 has the details.
 
-### The archive takes too much space
+### asqr takes too much disk space
 
 Finished sessions stay on your disk, together with the copies asqr kept of
 the files they showed. To see what you could delete, list the old ones, for

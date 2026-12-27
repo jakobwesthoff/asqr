@@ -13,9 +13,12 @@ for a feature and don't find it.
 asqr runs on macOS and Linux, in a terminal of at least 60 columns by 15 rows.
 
 asqr and the agent that asks you share a queue, which is a directory on your
-machine. Only one asqr can watch a queue at a time, and asqr can check that only
-on the same machine. So a queue on a network drive or in a synced folder, such as
-Dropbox or iCloud Drive, is not supported.
+machine. Only one asqr can watch a queue at a time, and asqr can check that
+only on the same machine. So a queue on a network drive or in a synced folder,
+such as Dropbox or iCloud Drive, is not supported.
+
+If your agent works on another machine, for example over ssh, run asqr on that
+machine too. Log in there in a second terminal and start `asqr`.
 
 > [!NOTE]
 > The automatic checks of asqr run on macOS and Linux. It may work on Windows,

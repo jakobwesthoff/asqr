@@ -6,10 +6,11 @@ site:
 ---
 The context pane shows the diff, file, log or image that comes with a
 question. [Context: files, diffs and
-images](01M68BT9B5R7ASMVGW9SHK8MB2-context-files-diffs-and-images.md) has
-the few keys you need to read it. This page goes further: how to choose
-where the pane stands, how to move around in it, what each kind of context
-looks like, and what to do when asqr cannot show a file.
+images](01M68BT9B5R7ASMVGW9SHK8MB2-context-files-diffs-and-images.md) has the
+few keys you need to read it. This page goes further: how to choose where the
+pane stands, how to move around in it, what each kind of context looks like,
+and what to do when asqr cannot show a file. What the pane shows is called an
+entry here, as in the help of asqr.
 
 ## Beside or below
 
@@ -119,9 +120,9 @@ Its lines wrap at the width of the pane.
 
 ## Text with colours
 
-The output of a command often carries its meaning in colours, such as a
-test run with green and red lines. Your agent can attach it as an `ansi`
-entry, and asqr shows it in these colours.
+The output of a command often carries its meaning in colours, such as a test
+run with green and red lines. Your agent can attach such output with its
+colours, and asqr shows them.
 
 ![An ansi entry, text in the colours of its escape sequences](../pictures/context-ansi.png)
 

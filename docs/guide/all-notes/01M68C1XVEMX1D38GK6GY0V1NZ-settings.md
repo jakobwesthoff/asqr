@@ -4,10 +4,10 @@ tags: [guide/queues]
 site:
   order: 2
 ---
-Four settings change how asqr shows a session and what it keeps of it: how diffs
-open, how wide a question gets, where the context stands and whether asqr keeps
-copies of the files you saw. You change them inside asqr, while a session is
-open or while you wait for one.
+The settings change how asqr shows a session and what it keeps of it: how
+diffs open, how wide a question gets, where the context stands and whether
+asqr keeps copies of the files you saw. You change them inside asqr, while a
+session is open or while you wait for one.
 
 ## The settings pane
 
@@ -53,7 +53,7 @@ and start ]`.
 `q` quits without saving, and the next start asks again. Whatever you choose,
 you can change it later in the settings pane.
 
-## A setting a flag or a variable holds
+## When a setting does not change
 
 If `←`/`→` do nothing on a row, look at the text beside its value, such as `set
 by --layout`. You started asqr with a flag, or your shell sets a variable, and
@@ -61,7 +61,7 @@ that wins over the setting.
 
 ![The settings pane with the Context row held by --layout](../pictures/settings-locked.png)
 
-Two settings can be held this way:
+These settings can be held this way:
 
 - `Context`, by the flag `--layout` or the variable `ASQR_LAYOUT`.
 - `Keep files`, by the variable `ASQR_KEEP_FILES`.

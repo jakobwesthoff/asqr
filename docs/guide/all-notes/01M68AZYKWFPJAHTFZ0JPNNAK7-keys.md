@@ -18,8 +18,8 @@ introduces the few keys you need for most sessions.
 ## Keys on a question
 
 These keys work while the cursor is on a question or one of its options. When
-the cursor is in a text field, letters and digits go into the text instead, and
-`esc` brings these keys back.
+the cursor is in a text field, every key that produces text types instead,
+`space`, `,` and `?` included, and `esc` brings these keys back.
 
 | Key | What it does |
 |---|---|
@@ -35,7 +35,7 @@ the cursor is in a text field, letters and digits go into the text instead, and
 | `,` | Opens the settings pane. |
 | `i` | Shows the whole intro of the session. |
 | `o`, `z`, `s` | `o` opens the context in the app your system has for its file type. `z` shows it full screen. `s` switches a diff between side by side and one column. |
-| `tab`, `shift-tab` | Move into the context pane. `tab`, `shift-tab`, `esc` or `q` move back out. |
+| `tab`, `shift-tab` | Move into the context pane, also while you type in a field. `tab`, `shift-tab`, `esc` or `q` move back out. |
 | `pgup`/`pgdn` | Scroll the context pane by a page, also while you type in a field. |
 | `ctrl-u`/`ctrl-d` | Scroll the context pane by half a page, also while you type in a field. |
 | `q`, `ctrl-c` | Quit asqr and keep your answers as a draft. In the context pane `q` goes back instead. |
@@ -47,15 +47,15 @@ explains how each kind of question is answered. While no session waits, `w`,
 
 ## In a field
 
-Your own answer, a text answer, a note, the note to the asker and the reason for
-rejecting are text fields. All but the note on a question take your typing as
-soon as the cursor lands on them. You open that note with `n`.
+Your own answer, a typed answer, a note, the note to the asker and the reason
+for rejecting are text fields. All but the note on a question take your typing
+as soon as the cursor lands on them. You open that note with `n`.
 
 These keys leave the field or act on it as a whole:
 
 | Key | What it does |
 |---|---|
-| `enter` | Moves on from your own answer or a text answer, as from an option, and closes the note on a question. On the review tab it [submits or rejects](#on-the-review-tab). |
+| `enter` | Picks your own answer and moves on, moves on from a typed answer, and closes the note on a question. On the review tab it [submits or rejects](#on-the-review-tab). |
 | `esc` | Leaves the field without moving on. |
 | `ctrl-j` | Adds a line. |
 | `ctrl-g` | Opens the text in your editor. |

@@ -66,9 +66,9 @@ You do not have to finish a session in one go. Press `q` to quit asqr. In a
 field `q` types, so press `esc` first. asqr saves your answers as a draft
 with every change, and the session stays in the queue.
 
-When you start asqr on the same queue again, the session is back with your
-answers filled in. To put a session aside without quitting, press `L` and
-pick another one from the list. Your answers are kept there too.
+When you start asqr again the same way, the session is back with your answers
+filled in. To put a session aside without quitting, press `L` and pick another
+one from the list. Your answers are kept there too.
 
 > [!TIP]
 > Did you answer the questions in the chat instead? Tell your agent, and it

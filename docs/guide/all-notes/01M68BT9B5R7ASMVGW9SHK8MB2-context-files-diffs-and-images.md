@@ -41,9 +41,9 @@ To read more closely, press `tab` to move into the pane. The arrow keys, or
 When the pane is too small for what it shows, you have two ways to see
 more:
 
-- `z` shows the entry full screen. `z` or `esc` bring the question back.
-- `o` opens it in the app your system uses for that type of file, for
-  example your image viewer.
+- `z` shows the context full screen. `z` or `esc` bring the question back.
+- `o` opens it in the app your system uses for that type of file, for example
+  your image viewer.
 
 > [!TIP]
 > In a text field, `z`, `o` and `s` type letters. Press `tab` first to move

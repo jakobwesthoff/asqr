@@ -103,6 +103,8 @@ Own answers, typed answers and notes all work the same way while you type:
 
 - `ctrl-j` starts a new line, as `enter` finishes the field.
 - `esc` stops typing, so that keys such as `n` and `q` are commands again.
+- `←` at the start of an answer goes to the previous question, and `→` at its
+  end to the next one. A note stays open.
 - Pasted text goes in as a whole. A line break in it does not submit anything.
 
 For a longer text, press `ctrl-g` to write it in your editor. asqr waits until

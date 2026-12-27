@@ -83,8 +83,8 @@ settings pane cannot change what they set.
 
 When you want to know what asqr did, for example with a session you miss, look
 into `asqr.log`. asqr writes a line there when it drops, finishes, archives or
-deletes a session. The log never holds text you typed: a line names ids, status
-and counts, but no answers or notes.
+deletes a session. asqr writes no text you typed into it: a line names ids,
+status and counts, but no answers or notes.
 
 For more detail, set `ASQR_LOG` to a level such as `debug`. The default is
 `info`.
@@ -99,3 +99,8 @@ adds only the details of asqr itself.
 When `asqr.log` reaches 1 MiB, the next asqr command that opens it moves it to
 `asqr-<timestamp>.log` in the same directory and starts a new one. Moved logs
 are compressed later and never deleted.
+
+> [!NOTE]
+> Logs from asqr 0.15.0 and earlier may hold some of your answers and notes.
+> If you used such a version and don't want to keep them, quit asqr and delete
+> `asqr.log` and the moved logs beside it.

@@ -73,7 +73,7 @@ documentation. If it has none, tell it to run `asqr skill`, as shown above.
 
 > [!NOTE]
 > If you moved your agent's directory with a variable such as
-> `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, install into the `skills` directory
+> `CLAUDE_CONFIG_DIR` or `COPILOT_HOME`, install into the `skills` directory
 > below it, for example `"$CLAUDE_CONFIG_DIR/skills"`.
 
 ## Scripts

@@ -11,9 +11,11 @@ and see your agent go on with your answers.
 ## What you need
 
 - macOS or Linux.
+  [Limits](01M68CASM4YTGM03NS3CKQS28G-limits.md#where-asqr-runs) says what to
+  expect on Windows.
 - A terminal of at least 60 columns by 15 rows.
-- An agent that can run shell commands and write files. This page uses
-  Claude Code as the example.
+- An agent that can run shell commands and write files. This page uses Claude
+  Code as the example.
 
 ## Install
 
@@ -68,9 +70,10 @@ Now asqr waits for questions. Leave it running.
 > set -g focus-events on
 > ```
 >
-> [Notifications, the terminal and
+> Then load the configuration, detach from tmux and attach again, and restart
+> asqr. [Notifications, the terminal and
 > tmux](01M68C1XVP8WV9Z6NWRJ1BEWT8-notifications-the-terminal-and-tmux.md#inside-tmux)
-> explains them.
+> shows each step.
 
 ## Ask your agent
 
@@ -101,12 +104,13 @@ keys you can use. For a first session you need these:
 
 - `↑`/`↓` move between the options.
 - `enter` picks an option and moves on to the next question.
-- `space` picks options where you can choose several, and `enter` then
-  moves on.
-- `←`/`→` go to the previous or the next question, also when you want to
-  skip one.
+- `space` picks options where you can choose several, and `enter` then moves
+  on.
+- `←`/`→` go to the previous or the next question. A question you leave
+  without an answer is skipped, but an option marked `◀ default` counts as
+  your answer.
 - Where a question wants text, type your answer and press `enter`.
-- `?` shows every key that works where you are.
+- `?` shows the keys. In a text field, press `esc` first.
 
 After the last question comes the review tab, which lists your answers.
 Press `enter` on `[ Submit ]` to send them.
@@ -115,10 +119,10 @@ Press `enter` on `[ Submit ]` to send them.
 
 ## Your agent goes on
 
-The status line confirms that asqr sent your answers. Your agent was
-waiting for them: it reads your answers and notes and goes on with its
-work. asqr keeps running and shows the next session when your agent has
-more to ask.
+The status line, the line above the keys at the bottom, confirms that asqr
+sent your answers. Your agent was waiting for them: it reads your answers and
+notes and goes on with its work. asqr keeps running and shows the next session
+when your agent has more to ask.
 
 ## Next
 

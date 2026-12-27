@@ -52,7 +52,7 @@ lists the last 10 of every queue.
 Give `asqr replay` the reference from the list:
 
 ```sh
-asqr replay K7RT2M9C
+asqr replay H3WQ8N5X
 ```
 
 You don't need to name the queue, as asqr looks in all of them. Only a queue you

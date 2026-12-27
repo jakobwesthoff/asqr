@@ -38,8 +38,12 @@ Where you can choose several options, they show `[ ]` instead of `( )`. There
 
 To answer in your own words, start typing when the cursor is in a text field.
 A question that asks for text consists of one. A question with options may
-offer one as its last row, marked `✎`. While you type, letters no longer act
-as commands, so press `esc` when you want to use the other keys again.
+offer one as its last row, marked `✎`. Press `enter` when you are done. Where
+you can pick only one option, this makes your text count instead of an option
+that is already picked, such as a default.
+
+While you type, letters no longer act as commands, so press `esc` when you
+want to use the other keys again.
 
 [Questions and answers](01M68BT9AXJNJQR45K1FBR9VTG-questions-and-answers.md)
 goes through each kind of question.
@@ -88,10 +92,11 @@ explains both, and how to turn down a session.
 After you submit, asqr shows the next session that waits. To choose one
 yourself, press `L` for the list and `enter` on the session you want.
 
-Sessions of another project may wait in another queue. The line above the keys
-tells you when no asqr is watching that queue, such as `2 sessions wait in
-asqr-todos   w  queues`. Press `w`, move to the queue and press `enter` to
-switch to it. [Queues: keep your projects
+asqr shows you the sessions of one queue at a time. A queue is the place where
+sessions wait, and each project can have its own. When sessions wait in a
+queue that no asqr is watching, the line above the keys tells you, such as `2
+sessions wait in asqr-todos`. Press `w`, move to the queue and press `enter`
+to switch to it. [Queues: keep your projects
 apart](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md) explains
 which queue your agent uses.
 

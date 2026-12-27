@@ -109,7 +109,7 @@ deletes it. The copies of its files go too, except those that another session
 also showed.
 
 > [!IMPORTANT]
-> The result with your answers stays. While it is younger than 30 days, it is a
-> file named after the session's id in the `outbox` directory, which `asqr
-> paths` prints. Later it is in the zip of its month and goes with `asqr history
-> prune`.
+> The result with your answers stays. To remove it too, delete the file named
+> after the session's id in the `outbox` directory, which `asqr paths` prints.
+> Once the result is older than 30 days, asqr has packed it into the zip of
+> its month, and it goes with `asqr history prune`.

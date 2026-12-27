@@ -19,10 +19,10 @@ Your own words are enough:
 > Use asqr to ask me the open questions about the release.
 
 Your agent writes the questions, and the session shows up in asqr. The
-sections below show four tasks this works well for, each with a sentence
-you can start from. They follow patterns in the skill that asqr gives your
-agent. Your agent adapts them to the task, so your sessions can look
-different.
+sections below show four tasks this works well for, each with a sentence you
+can start from. They follow patterns in the skill, the instructions that come
+with asqr and teach your agent how to ask. Your agent adapts them to the task,
+so your sessions can look different.
 
 > [!NOTE]
 > The skill tells your agent to use asqr only when you ask for it. Without
@@ -35,9 +35,9 @@ You want to settle the open points before your agent writes code:
 > Before you implement this, use asqr to ask me the open decisions.
 
 You get one question for each open point. The option your agent recommends
-comes first and is already selected, and each option has a short note on its
-trade-offs. An option can also show the change it would make, as a
-diff beside the question:
+comes first and is already picked, and each option has a short description of
+its trade-offs. An option can also show the change it would make, as a diff
+beside the question:
 
 ![A decision before implementing: each option shows its own diff](../pictures/pattern-decide.png)
 
@@ -70,7 +70,7 @@ You get one question for each item, written for someone who has not read the
 item. It says what is wrong or missing and what your agent suggests. The
 strongest evidence, such as a log or a screenshot, stands beside it. You
 choose, for example, to pursue, defer or close the item, and your agent's
-recommendation is already selected.
+recommendation is already picked.
 
 ![Triage of a backlog item with its evidence beside the question](../pictures/pattern-triage.png)
 

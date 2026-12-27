@@ -75,18 +75,19 @@ you have given so far as drafts, so you can come back and go on.
 ![The queue switcher over a session, inside tmux](../pictures/queue-switcher.png)
 
 The dim queues at the bottom belong to another asqr, so you cannot switch to
-them. The row says in which tmux session that asqr runs.
+them. If that asqr runs in tmux, the row names its tmux session.
 
 To start a new queue, move to `✎ New queue`, type a name and press `enter`.
 
 ![Typing the name of a new queue in the queue switcher](../pictures/switcher-new-queue.png)
 
-Your agents have to ask in the queue you switched to. The line at the bottom of
-the frame says what that takes:
+From then on, your agents have to ask in the new queue too. The bottom edge of
+the frame says whether you have to tell them:
 
 - Inside tmux, `agents in tmux session <name> follow this asqr`: you have
   nothing to do.
-- Outside tmux, `tell your agents: --queue <name>`: pass that on to your agent.
+- Outside tmux, `tell your agents: --queue <name>`: pass that on to your
+  agent. For `default` there is no such line, as agents use it without a flag.
 
 ## The sessions waiting
 
@@ -125,7 +126,7 @@ which sessions still wait. The status line then says why.
 ```
 QUEUE      WAITING  ANSWERED  WATCHED BY
 default          0         0  nobody
-myproject        1         0  nobody
+myproject        0        12  nobody
 ```
 
 `asqr queues hide <name>` hides a queue as `backspace` does. To delete a queue
@@ -141,9 +142,10 @@ deletes it. `asqr queues delete --empty` does the same for every queue that hold
 nothing and that no asqr watches, and it needs `--yes` too.
 
 > [!IMPORTANT]
-> Both commands refuse a queue in which sessions wait. With `--force` asqr
-> rejects those sessions first, and an agent that waits for one of them gets
-> the rejection.
+> `asqr queues hide` and `asqr queues delete <name>` refuse a queue an asqr is
+> watching. Switch that asqr to another queue or quit it first. They also
+> refuse a queue in which sessions wait. With `--force` asqr rejects those
+> sessions first, and an agent that waits for one of them gets the rejection.
 
 ## Choosing the queue yourself
 
