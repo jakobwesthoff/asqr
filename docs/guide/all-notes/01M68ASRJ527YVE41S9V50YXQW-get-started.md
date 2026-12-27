@@ -11,8 +11,6 @@ and see your agent go on with your answers.
 ## What you need
 
 - macOS or Linux.
-  [Limits](01M68CASM4YTGM03NS3CKQS28G-limits.md#where-asqr-runs) says what to
-  expect on Windows.
 - A terminal of at least 60 columns by 15 rows.
 - An agent that can run shell commands and write files. This page uses Claude
   Code as the example.
@@ -34,8 +32,9 @@ cargo install asqr
 ```
 
 > [!NOTE]
-> The build with `cargo` also needs a C compiler: Xcode's command line
-> tools on macOS, `cc` or `gcc` on Linux.
+> The build with `cargo` also needs a C compiler: Xcode's command line tools on
+> macOS, `cc` or `gcc` on Linux. It builds libwebp, the C library asqr uses to
+> make small copies of images.
 
 ## Start asqr
 
