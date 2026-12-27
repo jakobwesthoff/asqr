@@ -31,7 +31,7 @@ You see the effect of the first three right away. To see a single diff the other
 way, you don't need the setting: `s` switches the diff you look at.
 
 `Keep files` applies from the next session you finish. [Keeping
-files](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md) explains
+files](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-and-making-room.md) explains
 what each of its values keeps.
 
 > [!NOTE]

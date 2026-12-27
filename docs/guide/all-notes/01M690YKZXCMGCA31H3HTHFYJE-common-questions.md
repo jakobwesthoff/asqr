@@ -106,9 +106,9 @@ explains both.
 ### Does asqr delete my sessions?
 
 Not on its own. Finished sessions and your answers stay until you delete
-them, and every command that deletes them needs `--yes`. [Keeping files,
-compact and
-prune](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md) shows
+them, and every command that deletes them needs `--yes`. [Keeping files
+and making
+room](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-and-making-room.md) shows
 how to clean up.
 
 ### How do I update asqr?
@@ -254,5 +254,5 @@ asqr history prune --older-than 90d
 
 This deletes nothing yet. Run it again with `--yes` to delete what it
 listed. [Making
-room](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md#making-room)
+room](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-and-making-room.md#making-room)
 has more ways.

@@ -108,7 +108,7 @@ the session. The card names the reason.
 
 ![A file that was missing when the session finished](../pictures/replay-missing.png)
 
-[Keeping files, compact and prune](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md)
+[Keeping files and making room](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-and-making-room.md)
 explains which files asqr keeps and how you change that.
 
 ## Take a session out of asqr
@@ -126,4 +126,4 @@ asks](01M68C6WTNJGM2A5WY0C3EYKRT-how-an-agent-asks.md#a-finished-session-as-data
 describes these files.
 
 If you want a session gone from the list instead, see [Delete a single
-session](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md#delete-a-single-session).
+session](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-and-making-room.md#delete-a-single-session).

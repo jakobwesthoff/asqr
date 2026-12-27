@@ -51,8 +51,8 @@ finish, the result goes to the outbox and the session into the archive.
 ```
 
 asqr packs what is older than 30 days into the monthly zips. It never deletes a
-session or a result on its own. [Keeping files, compact and
-prune](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md) explains
+session or a result on its own. [Keeping files and making
+room](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-and-making-room.md) explains
 the archive and how you make room in it.
 
 ## Environment variables

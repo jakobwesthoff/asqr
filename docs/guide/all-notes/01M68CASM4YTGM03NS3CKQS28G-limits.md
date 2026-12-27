@@ -2,7 +2,7 @@
 title: "Limits"
 tags: [guide/reference]
 site:
-  order: 5
+  order: 4
 ---
 This page lists what asqr cannot do, and what you can do instead. Look here when
 a file shows only in part, when you plan an unusual setup, or when you search

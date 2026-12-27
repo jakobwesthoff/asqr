@@ -50,8 +50,8 @@ explains both.
 
 ### Make room
 
-These commands work on finished sessions. [Keeping files, compact and
-prune](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md) explains
+These commands work on finished sessions. [Keeping files and making
+room](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-and-making-room.md) explains
 what each of them removes.
 
 | Command | What it does |

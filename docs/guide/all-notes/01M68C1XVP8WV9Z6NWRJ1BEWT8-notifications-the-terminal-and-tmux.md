@@ -2,7 +2,7 @@
 title: "Notifications, the terminal and tmux"
 tags: [guide/queues]
 site:
-  order: 4
+  order: 5
 ---
 You don't have to keep an eye on asqr while your agent works. asqr tells you
 through your terminal when a session arrives, how many wait and how far you are.

@@ -1,6 +1,6 @@
 ---
-title: "Keeping files, compact and prune"
-tags: [guide/reference]
+title: "Keeping files and making room"
+tags: [guide/queues]
 site:
   order: 4
 ---
