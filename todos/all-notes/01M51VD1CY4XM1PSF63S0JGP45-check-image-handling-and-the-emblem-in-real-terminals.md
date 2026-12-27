@@ -103,3 +103,17 @@ The overlay dimming (ADR 84) and the replay (ADR 101) are not checked in
 real terminals yet either. The other questions prepared on 2026-10-31
 (the emblem in quadrant-only terminals such as Terminal.app, images under
 an overlay) come with the results.
+
+## Decision (Jakob, 2026-12-27, in the chat)
+
+The iTerm2 fix has to be tested in a real iTerm2 at some point, not right
+away. Until then it counts as untested there.
+
+The short check for it, with a build that has ratatui-image 13.0.0-rc.4
+or later, on a Retina display, once without tmux and once in tmux:
+
+1. Open a session with an image as context. The image shows and fills its
+   cells.
+2. The log names `protocol=Iterm2` for the start.
+3. Scroll, open and close the help, and quit. No part of the image stays
+   behind.
