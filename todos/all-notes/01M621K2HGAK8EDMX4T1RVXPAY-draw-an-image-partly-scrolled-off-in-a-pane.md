@@ -60,6 +60,6 @@ the todo.
 
 A pane needs to scroll an image together with other content, the caption
 layout is reconsidered, or the 1:1 view of a full-screen image is to
-scroll. The final ratatui-image 12.0.0 has the same `sliced` API as the
-release candidate described above; it cuts at the top and bottom only.
-13.0.0-rc.3 (2026-12-19) adds `GridImage`, which is cut at any side.
+scroll. The `sliced` API described above cuts at the top and bottom only.
+ratatui-image 13.0.0-rc.4, which asqr uses since 2026-12-27 (ADR 119),
+also has `GridImage`, which is cut at any side.

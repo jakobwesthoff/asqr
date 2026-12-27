@@ -65,7 +65,7 @@ Since 0.21.0 a question opens with the cursor on its answer (ADR 118, `e36a20c`,
 
 ## Open questions
 
-- What counts when the person types over a pick and then deletes the whole text again: the earlier pick or default comes back, or the question is left without an answer. The decisions do not cover it.
+- What counts when the person types over a pick and then deletes the whole text again. Jakob leans to the earlier pick or default coming back, as if nothing had been typed, but was not sure (2026-12-27, in asqr). Build it that way and confirm it with him on the result. The alternative is a question left without an answer.
 
 ## Done when
 
