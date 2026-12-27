@@ -418,6 +418,7 @@ impl SessionState {
             row_top: None,
             row_cut: None,
         };
+        state.row = state.start_row();
         state.arrive();
         state
     }
@@ -549,6 +550,13 @@ impl SessionState {
         // On the review neither has a question, which counts as the same.
         let same_tab = self.question().map(|question| &question.id)
             == replaced.question().map(|question| &question.id);
+        // A question nobody has seen, its cursor still where it opened, has
+        // no place of the person's to keep: it stays as the new state
+        // opened it, on the default the new file sets.
+        let unvisited = !self.seen
+            && !self.on_review()
+            && self.focus != Focus::Note
+            && self.row == self.start_row();
         let found = same_tab
             .then(|| {
                 let rows = replaced.rows();
@@ -557,6 +565,7 @@ impl SessionState {
             })
             .flatten();
         match found {
+            _ if same_tab && unvisited => {}
             Some(row) => {
                 replaced.row = row;
                 replaced.keep_focus(self);
@@ -1573,13 +1582,7 @@ impl SessionState {
         }
         self.reset_view();
         self.tab = tab;
-        // The review opens on Submit, the usual next step; questions start
-        // on their first row.
-        self.row = if self.on_review() {
-            self.session.questions.len()
-        } else {
-            0
-        };
+        self.row = self.start_row();
         self.arrive();
         // A replay has no draft to save.
         if self.read_only {
@@ -1587,6 +1590,31 @@ impl SessionState {
         } else {
             Effect::DraftChanged
         }
+    }
+
+    /// The row the cursor is on when the current tab opens. The review opens
+    /// on Submit, the usual next step. A question opens on its answer, so
+    /// `enter` right away confirms a default or an earlier pick instead of
+    /// replacing it: on the first selected option, else on the own answer
+    /// where that is the pick, else on the first row.
+    fn start_row(&self) -> usize {
+        let Some(question) = self.question() else {
+            return self.session.questions.len();
+        };
+        let working = &self.working[self.tab];
+        let selected = option_ids(question).position(|id| {
+            working
+                .selected
+                .iter()
+                .any(|selected| selected.as_str() == id)
+        });
+        let own = || {
+            let picked = !working.custom.trim().is_empty() && !working.custom_unpicked;
+            picked
+                .then(|| self.rows().iter().position(|&row| row == Row::Own))
+                .flatten()
+        };
+        selected.or_else(own).unwrap_or(0)
     }
 
     /// Focuses the field of the current row, if it is one, the text
@@ -1685,15 +1713,11 @@ impl SessionState {
             .map(str::to_owned)
             .expect("callers only toggle options the question has");
         let working = &mut self.working[self.tab];
+        // `max` is a target, not a limit: the hint's count turns yellow
+        // past it, and the pick goes through (spec section 4.2).
         if working.selected.contains(&id) {
             working.selected.retain(|selected| *selected != id);
         } else {
-            if let Some(max) = question.max
-                && working.selected.len() >= max as usize
-            {
-                self.message = Some(Notice::new(Tone::Warning, format!("at most {max} options")));
-                return Effect::None;
-            }
             working.selected.push(id);
             let order: Vec<&str> = option_ids(question).collect();
             working
@@ -2077,12 +2101,23 @@ mod tests {
          "options": [{"id": "only", "label": "Only"}]}
     ]}"#;
 
-    fn state() -> SessionState {
+    /// `SESSION` as it opens, the cursor on the default of its first
+    /// question.
+    fn just_opened() -> SessionState {
         SessionState::new(
             "batch",
             serde_json::from_str(SESSION).expect("test session parses"),
             None,
         )
+    }
+
+    /// `SESSION` with the cursor on the first row, so that a test counts
+    /// its moves from there whatever the default is.
+    fn state() -> SessionState {
+        let mut state = just_opened();
+        state.row = 0;
+        state.arrive();
+        state
     }
 
     fn code(code: KeyCode) -> KeyEvent {
@@ -2162,12 +2197,159 @@ mod tests {
     // ---------------------------------------------------------------
 
     #[test]
-    fn starts_on_the_first_row_of_the_first_question() {
-        let state = state();
+    fn starts_on_the_first_question() {
+        let state = just_opened();
+
+        assert_eq!(state.tab(), 0);
+        assert_eq!(state.focus(), Focus::None);
+        assert_eq!(state.tab_count(), 5, "four questions and the review");
+    }
+
+    // ---------------------------------------------------------------
+    // The row a question starts on
+    // ---------------------------------------------------------------
+
+    /// `SESSION` with nothing marked as a default.
+    fn without_default() -> SessionState {
+        let session = SESSION.replace(r#", "default": true"#, "");
+        SessionState::new(
+            "batch",
+            serde_json::from_str(&session).expect("parses"),
+            None,
+        )
+    }
+
+    #[test]
+    fn a_session_opens_on_the_default_of_its_first_question() {
+        let mut state = just_opened();
+
+        assert_eq!((state.tab(), state.row()), (0, 1));
+
+        state.handle(code(KeyCode::Enter));
+        assert_eq!(answer(&state, "single").selected, ["b"]);
+    }
+
+    #[test]
+    fn a_question_without_a_pick_starts_on_its_first_row() {
+        let mut state = without_default();
+        assert_eq!(state.row(), 0);
+
+        press(&mut state, "jlh");
+
+        assert_eq!((state.tab(), state.row()), (0, 0));
+    }
+
+    #[test]
+    fn coming_back_to_a_question_lands_on_the_pick_not_the_default() {
+        let mut state = state();
+        press(&mut state, "1");
+        assert_eq!(state.tab(), 1);
+
+        press(&mut state, "h");
+
+        assert_eq!((state.tab(), state.row()), (0, 0));
+    }
+
+    #[test]
+    fn coming_back_from_the_review_lands_on_the_pick() {
+        let mut state = without_default();
+        press(&mut state, "2");
+        go_to_tab(&mut state, 4);
+        press(&mut state, "kkkk");
+
+        state.handle(code(KeyCode::Enter));
+
+        assert_eq!((state.tab(), state.row()), (0, 1));
+    }
+
+    #[test]
+    fn moving_the_cursor_without_picking_does_not_change_where_a_question_starts() {
+        let mut state = just_opened();
+        press(&mut state, "klh");
+
+        assert_eq!((state.tab(), state.row()), (0, 1));
+    }
+
+    #[test]
+    fn a_question_whose_pick_was_cleared_starts_on_its_first_row() {
+        let mut state = just_opened();
+        state.handle(code(KeyCode::Backspace));
+
+        press(&mut state, "lh");
+
+        assert_eq!(answer(&state, "single").selected, [""; 0]);
+        assert_eq!((state.tab(), state.row()), (0, 0));
+    }
+
+    #[test]
+    fn a_multi_starts_on_its_first_selected_option() {
+        let mut state = state();
+        press(&mut state, "l32hl");
+
+        assert_eq!(answer(&state, "multi").selected, ["y", "z"]);
+        assert_eq!((state.tab(), state.row()), (1, 1));
+    }
+
+    #[test]
+    fn coming_back_to_a_picked_own_answer_lands_in_its_field() {
+        for (tab, own_row) in [(0, 2), (1, 3)] {
+            let mut state = without_default();
+            go_to_tab(&mut state, tab);
+            press(&mut state, &"j".repeat(own_row));
+            press(&mut state, "mine");
+            state.handle(code(KeyCode::Enter));
+            // The multi is followed by the text question's field.
+            state.handle(code(KeyCode::Esc));
+
+            press(&mut state, "h");
+
+            assert_eq!((state.tab(), state.row()), (tab, own_row));
+            assert_eq!(state.focus(), Focus::Field);
+            assert_eq!(state.field_cursor(), Some((0, 4)));
+        }
+    }
+
+    #[test]
+    fn own_text_that_is_not_the_pick_does_not_hold_the_cursor() {
+        let mut state = own_text_left_unpicked();
+
+        press(&mut state, "lh");
 
         assert_eq!((state.tab(), state.row()), (0, 0));
         assert_eq!(state.focus(), Focus::None);
-        assert_eq!(state.tab_count(), 5, "four questions and the review");
+    }
+
+    #[test]
+    fn a_restored_draft_opens_on_the_pick() {
+        let mut picked = state();
+        press(&mut picked, "1h");
+
+        let restored = SessionState::new(
+            "batch",
+            serde_json::from_str(SESSION).expect("test session parses"),
+            Some(&picked.to_draft()),
+        );
+
+        assert_eq!((restored.tab(), restored.row()), (0, 0));
+    }
+
+    #[test]
+    fn a_session_reloaded_before_it_was_seen_opens_on_the_new_default() {
+        let mut state = without_default();
+
+        state.replace_session(serde_json::from_str(SESSION).expect("parses"));
+
+        assert_eq!((state.tab(), state.row()), (0, 1));
+    }
+
+    #[test]
+    fn a_seen_session_keeps_its_row_when_a_reload_moves_the_default() {
+        let mut state = without_default();
+        state.mark_seen();
+
+        state.replace_session(serde_json::from_str(SESSION).expect("parses"));
+
+        assert_eq!((state.tab(), state.row()), (0, 0));
     }
 
     #[test]
@@ -2324,7 +2506,7 @@ mod tests {
     }
 
     #[test]
-    fn multi_toggles_with_space_and_digits_up_to_max_and_enter_moves_on() {
+    fn multi_toggles_with_space_and_digits_past_max_and_enter_moves_on() {
         let mut state = state();
         press(&mut state, "l");
 
@@ -2334,9 +2516,12 @@ mod tests {
             ["x", "z"],
             "kept in option order"
         );
-        assert_eq!(press(&mut state, "2"), Effect::None);
-        assert_eq!(state.message(), Some(&refused("at most 2 options")));
-        press(&mut state, "1");
+        // `max` is a target, so a pick past it goes through (spec section
+        // 4.2).
+        assert_eq!(press(&mut state, "2"), Effect::DraftChanged);
+        assert_eq!(state.message(), None);
+        assert_eq!(answer(&state, "multi").selected, ["x", "y", "z"]);
+        press(&mut state, "12");
         assert_eq!(answer(&state, "multi").selected, ["z"]);
         assert_eq!(state.tab(), 1, "toggling stays on the question");
 
@@ -2445,7 +2630,7 @@ mod tests {
         // Going back and pressing enter on the same answer again is an
         // ordinary step, never a way to clear it.
         let mut state = state();
-        press(&mut state, "2hj");
+        press(&mut state, "2h");
 
         state.handle(code(KeyCode::Enter));
 
@@ -6017,7 +6202,7 @@ mod tests {
     }
 
     #[test]
-    fn a_replaced_session_without_the_question_shown_starts_at_the_top() {
+    fn a_replaced_session_without_the_question_shown_opens_its_first_question() {
         let mut state = state();
         press(&mut state, "l");
         press(&mut state, "jj");
@@ -6028,7 +6213,7 @@ mod tests {
 
         state.replace_session(serde_json::from_str(&without).expect("parses"));
 
-        assert_eq!((state.tab(), state.row()), (0, 0));
+        assert_eq!((state.tab(), state.row()), (0, 1), "on its default");
     }
 
     #[test]
@@ -6165,7 +6350,7 @@ mod tests {
         state.set_row_cut(cut(0, 2, 0));
         press(&mut state, "j");
         press(&mut state, "lh");
-        assert_eq!((state.row(), state.row_top()), (0, RowTop::Start));
+        assert_eq!((state.row(), state.row_top()), (1, RowTop::Start));
 
         // In a multi question the digits toggle and move the cursor; the
         // last `1` toggles the row the cursor is on.
@@ -6550,5 +6735,80 @@ mod tests {
         state.edited("a\tb\x1b[31mc");
 
         assert_eq!(state.field_text().as_deref(), Some("a   b[31mc"));
+    }
+
+    // ---------------------------------------------------------------
+    // A note beside an untouched default
+    // ---------------------------------------------------------------
+
+    // The first question's default, `b`, stays picked in each case. A note
+    // is an edit of the question (spec section 4.2), so the answer carries
+    // the note and no `defaulted`, however the person moves on.
+
+    /// The first question's answer in a submit, after the note
+    /// `elsewhere` was written on it and left with `enter`, then the keys
+    /// `moving_on` were pressed.
+    fn submitted_after_a_note(moving_on: &[KeyEvent]) -> Answer {
+        let mut state = state();
+        press(&mut state, "n");
+        press(&mut state, "elsewhere");
+        state.handle(code(KeyCode::Enter));
+        for key in moving_on {
+            state.handle(*key);
+        }
+        submitted(&mut state)
+            .into_iter()
+            .find(|answer| answer.question == "single")
+            .expect("every question is in the result")
+    }
+
+    #[test]
+    fn a_note_beside_a_default_reaches_the_result_when_the_person_moves_on() {
+        let single = submitted_after_a_note(&[code(KeyCode::Char('l'))]);
+
+        assert_eq!(single.selected, ["b"]);
+        assert_eq!(single.note.as_deref(), Some("elsewhere"));
+        assert!(!single.defaulted, "a note is an edit of the question");
+    }
+
+    #[test]
+    fn a_note_beside_a_default_reaches_the_result_when_the_person_goes_to_the_review() {
+        // `submitted` goes to the review straight from the question.
+        let single = submitted_after_a_note(&[]);
+
+        assert_eq!(single.selected, ["b"]);
+        assert_eq!(single.note.as_deref(), Some("elsewhere"));
+        assert!(!single.defaulted);
+    }
+
+    #[test]
+    fn a_note_beside_a_default_reaches_the_result_when_the_person_picks_the_default() {
+        let single = submitted_after_a_note(&[code(KeyCode::Down), code(KeyCode::Enter)]);
+
+        assert_eq!(single.selected, ["b"]);
+        assert_eq!(single.note.as_deref(), Some("elsewhere"));
+        assert!(!single.defaulted);
+    }
+
+    #[test]
+    fn a_note_beside_a_default_survives_the_draft() {
+        let mut state = state();
+        press(&mut state, "n");
+        press(&mut state, "elsewhere");
+        state.handle(code(KeyCode::Enter));
+
+        let mut restored = SessionState::new(
+            "batch",
+            serde_json::from_str(SESSION).expect("test session parses"),
+            Some(&state.to_draft()),
+        );
+
+        let single = submitted(&mut restored)
+            .into_iter()
+            .find(|answer| answer.question == "single")
+            .expect("every question is in the result");
+        assert_eq!(single.selected, ["b"]);
+        assert_eq!(single.note.as_deref(), Some("elsewhere"));
+        assert!(!single.defaulted);
     }
 }

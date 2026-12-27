@@ -21,16 +21,16 @@ use anyhow::Context;
 use asqr::cli::{Exit, Replay, Watch};
 use asqr::graphics::{
     Graphics, Images, KittyBook, KittyDeletes, KittyExit, PanePassthrough, QUERY_WAIT,
-    answers_may_follow_the_query, may_query_protocol, passthrough_all_for_images,
-    settle_passthrough,
+    answers_may_follow_the_query, focus_reports_off, may_query_protocol,
+    passthrough_all_for_images, settle_passthrough,
 };
 #[cfg(unix)]
 use asqr::graphics::{LATE_ANSWER_CAP, LATE_ANSWER_QUIET, discard_late_answers};
 use asqr::keep::worker::{KeepWorker, job_panicked, quit_notice};
-use asqr::pairing::{self, SystemTmux, Tmux, TmuxFailure, TmuxPane};
+use asqr::pairing::{self, Multiplexer, SystemTmux, Tmux, TmuxFailure, TmuxPane};
 use asqr::queue::{
-    QueueLocation, QueueLock, RemoveError, Removed, WaitingQueue, platform_data_dir, remove_queue,
-    waiting_elsewhere,
+    DeleteEmptyError, Hidden, HideError, QueueLocation, QueueLock, WaitingQueue,
+    delete_empty_queue, hide_queue, platform_data_dir, waiting_elsewhere,
 };
 use asqr::settings::SettingsStore;
 use asqr::terminal_env::{TerminalEnv, TmuxState};
@@ -38,9 +38,9 @@ use asqr::tui::render::{Glyphs, View, loader_panicked};
 use asqr::tui::{
     Alerts, Clock, Event, EventSource, FirstStartEnd, Held, Host, InboxWatcher, KeepAlive,
     KeyReader, OpenedFiles, ProgressTerminal, QueueChoice, Refusal, SleepClock, Switcher, Taken,
-    alert, ask_first_start, opener_failure, pick_queue, prepare_switch, progress_sequence,
-    progress_terminal, queue_choice, queue_label, removal_notice, run, spawn_reaped, start_replay,
-    start_with_keeper, take_picked_with_keeper, watch_inbox,
+    alert, ask_first_start, deletion_notice, hiding_notice, let_go_on_quit, opener_failure,
+    pick_queue, prepare_switch, progress_sequence, progress_terminal, queue_choice, queue_label,
+    run, spawn_reaped, start_replay, start_with_keeper, take_picked_with_keeper, watch_inbox,
 };
 use ratatui::crossterm::event::{
     self, DisableBracketedPaste, DisableFocusChange, EnableBracketedPaste, EnableFocusChange,
@@ -278,6 +278,15 @@ fn run_tui(
         kitty_compression = graphics.kitty_compression,
         "graphics protocol detected"
     );
+    // Without focus reports, a Kitty image tmux dropped while asqr was out
+    // of view stays blank, so the status line says so at start (ADR 111).
+    let no_focus_reports = focus_reports_off(&graphics, tmux.as_ref());
+    if no_focus_reports {
+        tracing::warn!(
+            "tmux sends no focus reports (focus-events off): an image tmux drops while asqr \
+             is out of view stays blank; set it on, then detach and attach again"
+        );
+    }
     log_window_size();
 
     let images = Images::new(graphics);
@@ -323,23 +332,30 @@ fn run_tui(
     if let Mode::Watch(watch) = &*mode
         && watch.asks_first_start()
     {
-        match ask_first_start(
+        let answered = ask_first_start(
             &mut terminal,
             events,
             VERSION,
             &config.settings,
             config.home.as_deref(),
             config.no_color,
-        )? {
+        );
+        match answered {
             // Quitting is a run of the TUI that watches the queue, so
-            // the pin goes in as it does for any quit.
-            FirstStartEnd::Quit => {
+            // the pin goes in as it does for any quit, and a queue that
+            // holds nothing goes as it does after a run.
+            Ok(FirstStartEnd::Quit) => {
+                let_go(held);
                 pin_queue(mode);
                 return Ok(());
             }
-            FirstStartEnd::Answered { store, notice } => {
+            Ok(FirstStartEnd::Answered { store, notice }) => {
                 config.settings = store;
                 first_start = Some(notice);
+            }
+            Err(error) => {
+                let_go(held);
+                return Err(error);
             }
         }
     }
@@ -386,8 +402,21 @@ fn run_tui(
                 },
                 // The picker lists named queues, as the start listed them.
                 |target| {
-                    let outcome = remove_queue(target, false);
-                    let notice = removal_notice(&queue_label(target, None), &outcome);
+                    let outcome = hide_queue(target, false);
+                    let notice = hiding_notice(&queue_label(target, None), &outcome);
+                    let looked = queue_choice(
+                        choice.root.as_deref(),
+                        None,
+                        None,
+                        None,
+                        &SystemTmux::default(),
+                        watch.home(),
+                    );
+                    (notice, looked)
+                },
+                |target| {
+                    let outcome = delete_empty_queue(target);
+                    let notice = deletion_notice(&queue_label(target, None), &outcome);
                     let looked = queue_choice(
                         choice.root.as_deref(),
                         None,
@@ -436,6 +465,9 @@ fn run_tui(
         }
     };
     app.report_settings_problems(&config.warnings);
+    if no_focus_reports {
+        app.report_focus_reports_off();
+    }
     if let Some(notice) = first_start {
         app.show_first_start_notice(notice);
     }
@@ -483,7 +515,7 @@ fn run_tui(
         view = view.panicking_on_load(path);
     }
     pin_queue(mode);
-    run(
+    let ran = run(
         &mut terminal,
         &mut app,
         &mut inbox,
@@ -491,7 +523,23 @@ fn run_tui(
         events,
         &mut host,
         &mut opened,
-    )
+    );
+    host.quit();
+    ran
+}
+
+/// Lets go of a queue taken at the start that no run took over: the
+/// first-start screen ended asqr.
+fn let_go(held: Option<Held>) {
+    if let Some(Held {
+        location,
+        lock,
+        watcher,
+    }) = held
+    {
+        // The function logs what it leaves.
+        let _ = let_go_on_quit(&location, lock, Some(watcher));
+    }
 }
 
 /// Pins the queue of `mode` in its tmux session, where it has one to pin.
@@ -1104,6 +1152,17 @@ struct TerminalHost {
     home: Option<PathBuf>,
 }
 
+impl TerminalHost {
+    /// Lets go of the queue watched as the run ends. A replay holds no lock
+    /// and deletes nothing.
+    fn quit(&mut self) {
+        if let Some(lock) = self.lock.take() {
+            // The function logs what it leaves.
+            let _ = let_go_on_quit(&self.watched, lock, self.watcher.take());
+        }
+    }
+}
+
 impl Host for TerminalHost {
     fn queues(&mut self) -> QueueChoice {
         queue_choice(
@@ -1139,8 +1198,12 @@ impl Host for TerminalHost {
         }
     }
 
-    fn remove_queue(&mut self, target: &QueueLocation) -> Result<Removed, RemoveError> {
-        remove_queue(target, false)
+    fn delete_empty_queue(&mut self, target: &QueueLocation) -> Result<(), DeleteEmptyError> {
+        delete_empty_queue(target)
+    }
+
+    fn hide_queue(&mut self, target: &QueueLocation) -> Result<Hidden, HideError> {
+        hide_queue(target, false)
     }
 
     fn elsewhere(&mut self) -> Vec<WaitingQueue> {
@@ -1192,6 +1255,27 @@ impl Host for TerminalHost {
         let mut stdout = io::stdout().lock();
         stdout.write_all(&deletes.to_bytes())?;
         stdout.flush()
+    }
+
+    /// Asks the tmux of asqr's pane. An answer it cannot get counts as no
+    /// client, so the images go out again on the next focus gain rather
+    /// than stay blank (ADR 110).
+    fn session_attached(&mut self) -> bool {
+        let Multiplexer::Tmux(pane) =
+            Multiplexer::from_variables(self.env.set("TMUX"), self.env.set("TMUX_PANE"))
+        else {
+            return false;
+        };
+        match pairing::clients_on_session(&SystemTmux::default(), &pane) {
+            Ok(clients) => clients > 0,
+            Err(TmuxFailure(reason)) => {
+                tracing::warn!(
+                    %reason,
+                    "could not ask tmux whether a client shows asqr's session"
+                );
+                false
+            }
+        }
     }
 
     fn open(&mut self, path: &Path, name: &str) -> io::Result<()> {

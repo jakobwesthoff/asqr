@@ -246,3 +246,16 @@ fn print_result(id: &str, bytes: &[u8]) -> Result<Status, Exit> {
     hint::after_result(bytes, &result);
     Ok(result.status)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A `wait` for a session that `queues delete --force` rejected reads
+    /// the rejected result during the grace the deletion keeps the queue
+    /// for, which needs the grace to span the polls it needs to meet it.
+    #[test]
+    fn the_grace_after_a_rejection_spans_five_polls() {
+        assert!(crate::queue::REJECTED_GRACE >= POLL_INTERVAL * 5);
+    }
+}

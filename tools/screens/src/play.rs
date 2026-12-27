@@ -22,7 +22,7 @@ use asqr::tui::render::{Drawn, Glyphs, PaneLayout, View, draw, draw_first_start,
 use asqr::tui::{
     App, AppEffect, FirstStart, FirstStartKey, Invalid, Notice, Outcome, PanePage, Place,
     QueueChoice, QueueRow, REFUSED_NAME, SessionState, Switcher, SwitcherKey, TOO_LONG_NAME,
-    TakenQueue, Tone, not_removed_notice,
+    TakenQueue, Tone, not_dismissed_notice,
 };
 use clap::CommandFactory;
 use jiff::tz::TimeZone;
@@ -160,7 +160,8 @@ fn apply(app: &mut App, effect: AppEffect, scene: &Scene, number: usize, key: &K
         AppEffect::Open(_) => Err(refused("opens an entry")),
         AppEffect::Edit(_) => Err(refused("opens an editor")),
         AppEffect::Switch(_) => Err(refused("switches the queue")),
-        AppEffect::RemoveQueue(_) => Err(refused("removes a queue")),
+        AppEffect::HideQueue(_) => Err(refused("hides a queue")),
+        AppEffect::DeleteEmptyQueue(_) => Err(refused("deletes a queue")),
         // The value changed in memory already; a picture never writes the person's settings file.
         AppEffect::SaveSetting(_) => Ok(()),
     }
@@ -226,6 +227,7 @@ fn queue_choice(switcher: &crate::scene::Switcher) -> QueueChoice {
                 agent_dir,
                 waiting: queue.waiting,
                 watched: queue.watched,
+                empty: queue.empty,
             }
         })
         .collect();
@@ -536,8 +538,9 @@ fn play_picker(scene: &Scene) -> Result<Buffer> {
                 SwitcherKey::Stay | SwitcherKey::Close => None,
                 SwitcherKey::Quit => return Err(refused("quits asqr")),
                 SwitcherKey::Switch(_) => return Err(refused("takes a queue")),
-                SwitcherKey::Remove(_) => return Err(refused("removes a queue")),
-                SwitcherKey::CannotRemove(why) => Some(not_removed_notice(&why)),
+                SwitcherKey::Hide(_) => return Err(refused("hides a queue")),
+                SwitcherKey::Delete(_) => return Err(refused("deletes a queue")),
+                SwitcherKey::CannotDismiss(why) => Some(not_dismissed_notice(&why)),
                 SwitcherKey::Refused => Some(Notice::new(Tone::Warning, REFUSED_NAME)),
                 SwitcherKey::TooLong => Some(Notice::new(Tone::Warning, TOO_LONG_NAME)),
             };
@@ -1273,7 +1276,7 @@ mod tests {
     }
 
     #[test]
-    fn removing_a_queue_is_refused() {
+    fn hiding_a_queue_is_refused() {
         let error = error(&scene_with(
             "\"w\", \"j\", \"backspace\", \"y\"",
             &format!(
@@ -1284,7 +1287,24 @@ mod tests {
         ));
 
         assert!(
-            error.contains("key 4 (\"y\") removes a queue, which scenes do not play"),
+            error.contains("key 4 (\"y\") hides a queue, which scenes do not play"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn deleting_a_queue_is_refused() {
+        let error = error(&scene_with(
+            "\"w\", \"j\", \"backspace\", \"y\"",
+            &format!(
+                "{RELEASE}[switcher]\ntmux_session = \"asqr\"\nroot = \"/data/asqr\"\n\
+                 [[switcher.queues]]\nname = \"asqr-todos\"\nwatched = true\n\
+                 [[switcher.queues]]\nname = \"scratch\"\nempty = true\n"
+            ),
+        ));
+
+        assert!(
+            error.contains("key 4 (\"y\") deletes a queue, which scenes do not play"),
             "{error}"
         );
     }

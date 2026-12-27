@@ -235,6 +235,9 @@ pub struct SwitcherQueue {
     pub waiting: usize,
     #[serde(default)]
     pub watched: bool,
+    /// Whether it holds nothing, which makes `backspace` delete it.
+    #[serde(default)]
+    pub empty: bool,
 }
 
 /// A queue another asqr watches.
@@ -593,7 +596,8 @@ mod tests {
                 name: Some("asqr-todos".to_owned()),
                 dir: None,
                 waiting: 1,
-                watched: true
+                watched: true,
+                empty: false
             }
         );
         assert_eq!(

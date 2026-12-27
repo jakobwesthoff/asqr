@@ -261,7 +261,7 @@ mod tests {
 
     use super::super::patine_adapter::MarkdownLook;
     use super::super::test_support::{
-        LONG_LINK_RECORDS_AT_40, LONG_LINK_TABLE, TWELVE_COLUMNS, drawn, row, rows, shown,
+        LONG_LINK_RECORDS_AT_40, LONG_LINK_TABLE, TWELVE_COLUMNS, drawn, logged, row, rows, shown,
     };
     use super::*;
 
@@ -698,6 +698,35 @@ mod tests {
         let mut viewer = inline(REFERENCES);
 
         insta::assert_snapshot!("references_40", shown(&mut viewer, 40, 0));
+    }
+
+    /// A footnote that only a footnote nothing refers to refers to: the
+    /// text must render as Markdown, not fall back to plain text because
+    /// the parser panicked.
+    const UNREACHED_FOOTNOTE: &str = "text\n\n[^z]: sees[^b]\n\n[^b]: B\n\nlater[^c]\n\n[^c]: C\n";
+
+    /// The rows `viewer` draws in 5 rows of 40 columns, and what it logs.
+    fn drawn_and_logged(viewer: &mut dyn Viewer) -> (Vec<String>, String) {
+        let mut buf = None;
+        let log = logged(|| buf = Some(drawn(viewer, 40, 5, Offset::default())));
+        let buf = buf.expect("the closure ran");
+        ((0..5).map(|y| row(&buf, y)).collect(), log)
+    }
+
+    #[test]
+    fn a_footnote_only_an_unreferenced_footnote_refers_to_renders() {
+        let (rows, log) = drawn_and_logged(&mut inline(UNREACHED_FOOTNOTE));
+
+        assert_eq!(rows, ["text", "", "later[1]", "", "[1] C"], "{log}");
+        assert!(!log.contains("the Markdown parser panicked"), "{log}");
+    }
+
+    #[test]
+    fn a_caption_with_such_a_footnote_renders_too() {
+        let (rows, log) =
+            drawn_and_logged(&mut caption(UNREACHED_FOOTNOTE, MarkdownLook::new(false)));
+
+        assert_eq!(rows, ["text", "", "later[1]", "", "[1] C"], "{log}");
     }
 
     /// Quotes nested past the width stop indenting, so the text under them
@@ -1251,5 +1280,66 @@ mod tests {
 
         assert_eq!(row(&buf, 0), "empty");
         assert!(buf[(0, 0)].modifier.contains(Modifier::DIM));
+    }
+
+    /// The rows `viewer` draws in `width` columns, without the blanks after
+    /// them.
+    fn rows_at(viewer: &mut dyn Viewer, width: u16) -> Vec<String> {
+        let height = u16::try_from(viewer.lay_out(width, 1).lines).expect("a test's text is short");
+        let buf = drawn(viewer, width, height, Offset::default());
+        (0..height).map(|y| row(&buf, y)).collect()
+    }
+
+    /// The destination of a link or image is shown in the dim suffix, and
+    /// a character reference can put a line ending into it. The suffix
+    /// shows it as the percent encoding patine gives it, not as the
+    /// picture that asqr draws for any control character left in a span.
+    #[test]
+    fn a_line_ending_in_a_link_destination_shows_percent_encoded() {
+        for (markdown, expected) in [
+            ("[t](http://a&#13;b)", "t (http://a%0Db)"),
+            ("[t](http://a&#10;b)", "t (http://a%0Ab)"),
+            ("[t](http://a&#13;&#10;b)", "t (http://a%0D%0Ab)"),
+            ("![i](http://a&#13;b)", "[image: i] (http://a%0Db)"),
+        ] {
+            assert_eq!(rows_at(&mut inline(markdown), 40), [expected], "{markdown}");
+        }
+    }
+
+    /// Text that repeats its destination hides the suffix, but not where
+    /// the destination holds a line ending: the text draws that as a
+    /// blank, so the two differ.
+    #[test]
+    fn a_link_whose_text_repeats_a_destination_with_a_line_ending_shows_its_suffix() {
+        assert_eq!(
+            rows_at(&mut inline("[a&#10;b](a&#10;b)"), 40),
+            ["a b (a%0Ab)"]
+        );
+        assert_eq!(
+            rows_at(&mut inline("<http://x/a&#10;b>"), 40),
+            ["http://x/a b (http://x/a%0Ab)"]
+        );
+    }
+
+    #[test]
+    fn a_caption_shows_a_line_ending_in_a_destination_percent_encoded() {
+        let mut viewer = caption("[t](http://a&#13;b)", MarkdownLook::new(false));
+
+        assert_eq!(rows_at(&mut viewer, 40), ["t (http://a%0Db)"]);
+    }
+
+    /// `%0D` is three columns and three graphemes: the suffix `(http://a%0Db)`
+    /// is 14 columns, and a row that is too narrow for it cuts it between
+    /// any two of them, inside `%0D` too, as it cuts any long URL.
+    #[test]
+    fn the_suffix_with_a_line_ending_wraps_by_its_percent_encoded_width() {
+        let link = "[t](http://a&#13;b)";
+
+        assert_eq!(rows_at(&mut inline(link), 16), ["t (http://a%0Db)"]);
+        assert_eq!(rows_at(&mut inline(link), 15), ["t", "(http://a%0Db)"]);
+        assert_eq!(
+            rows_at(&mut inline(link), 12),
+            ["t", "(http://a%0D", "↪ b)"]
+        );
     }
 }

@@ -2,7 +2,7 @@
 name: asqr
 description: Ask the person you work with many questions at once through asqr, a terminal inbox for questions, and get their answers back as JSON. Only use it when the user explicitly asks you to use asqr for something; never switch to it on your own.
 metadata:
-  asqr-version: "0.17.0"
+  asqr-version: "0.21.0"
 ---
 
 Read this file to its last line before you use asqr. Its rules apply to
@@ -264,8 +264,8 @@ paths --json` shows where the queue's files are.
 - The person can add a note to every question and info item: a
   condition on an answer, why they skipped, or that a question is wrong.
 - Every question is optional: the person may skip any of them, one with
-  a `default` included. `min` and `max` count the picked options; the
-  own answer of a `multi` comes on top of them.
+  a `default` included. `min` and `max` are a target, and the count of
+  picked options may fall outside it; own text comes on top.
 - `default: true` on an option marks it as your recommendation and
   preselects it. The option shows `◀ default`, also after the person
   picks another, so they can tell your recommendation from their own

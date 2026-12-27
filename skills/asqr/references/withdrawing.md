@@ -94,11 +94,21 @@ refuses while an unread result with the same id is in the outbox.
 refuses the same way for the old session, and its `--force` takes that
 one too.
 
-`asqr queues remove <name>` takes a queue out of the lists the person
+`asqr queues hide <name>` takes a queue out of the lists the person
 picks queues from and keeps its history; the next session asked into
-it brings it back. Run it only when the person asks you to remove that
+it brings it back. Run it only when the person asks you to hide that
 queue. It refuses a queue in which sessions wait, and `--force` rejects
 them first, each with a reason that names the queue, so their `wait`
 ends with 10: use it only when the person says so.
+
+`asqr queues delete <name>` deletes a queue with all its history:
+finished sessions, results, drafts and kept files. Without `--yes` it
+only lists what it would delete. Run it only when the person asks you to
+delete that queue, and show them the list before you run it again with
+`--yes`. In a queue where sessions wait it needs `--force`, which
+rejects them first as `queues hide --force` does: a `wait` running at
+that moment ends with 10, a `wait` started after the deletion ends with
+13. An agent whose tmux session pins the queue makes it again with its
+next `ask`.
 
 End of references/withdrawing.md.

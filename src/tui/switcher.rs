@@ -40,6 +40,44 @@ pub struct QueueRow {
     pub waiting: usize,
     /// Whether this asqr watches it.
     pub watched: bool,
+    /// Whether it held nothing but its lock files and `active` when the
+    /// switcher looked, as `asqr queues delete --empty` counts it (spec
+    /// section 5.11).
+    pub empty: bool,
+}
+
+/// What `backspace` does to a queue's row in the queue switcher and the
+/// start picker (spec section 7.6): it deletes a queue that held nothing
+/// (ADR 114) and hides any other (ADR 108). Either way the row leaves the
+/// list, which is why the switcher handles both alike until the person
+/// confirms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Dismissal {
+    Delete,
+    Hide,
+}
+
+impl Dismissal {
+    /// The word the key bar and the confirm bar show for it.
+    pub fn label(self) -> &'static str {
+        match self {
+            Dismissal::Delete => "delete",
+            Dismissal::Hide => "hide",
+        }
+    }
+}
+
+impl QueueRow {
+    /// What `backspace` does to this row: delete a named queue other than
+    /// `default` that held nothing, hide any other. The switcher may still
+    /// refuse it (see [`Why`]).
+    pub fn dismissal(&self) -> Dismissal {
+        if self.empty && self.location.name().is_some() && !self.location.is_default() {
+            Dismissal::Delete
+        } else {
+            Dismissal::Hide
+        }
+    }
 }
 
 /// A queue another asqr watches, which no switch can take.
@@ -78,17 +116,29 @@ pub enum SwitcherKey {
     /// The name row refused a key or a paste that would make the name
     /// longer than a queue name can be.
     TooLong,
-    /// `backspace` asked to remove a queue the switcher does not remove.
-    CannotRemove(Why),
-    /// The person confirmed: take this queue out of the lists.
-    Remove(QueueLocation),
+    /// `backspace` asked to dismiss a queue the switcher does not dismiss.
+    CannotDismiss(Why),
+    /// The person confirmed: hide this queue.
+    Hide(QueueLocation),
+    /// The person confirmed: delete this queue, which held nothing.
+    Delete(QueueLocation),
 }
 
-/// Why the switcher does not remove the queue under the cursor.
+/// What `backspace` does on the queue row under the cursor, for the key bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Backspace {
+    /// What `backspace` does to the queue under the cursor.
+    pub dismissal: Dismissal,
+    /// The switcher refuses the queue, and `backspace` says why.
+    pub refused: bool,
+}
+
+/// Why the switcher does not dismiss the queue under the cursor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Why {
-    /// This asqr watches it, named by its label.
-    Watched(String),
+    /// This asqr watches it, named by its label. `dismissal` says what
+    /// `backspace` would do to it if it did not.
+    Watched { label: String, dismissal: Dismissal },
     /// A queue this run was given by `--dir`.
     Dir,
     /// The default queue.
@@ -118,7 +168,8 @@ pub struct Switcher {
     /// Whether this is the start picker, which watches the queue picked
     /// and whose `q` quits asqr.
     picking: bool,
-    /// The row whose removal the switcher asks about, until the next key.
+    /// The row whose dismissal the switcher asks about, until the
+    /// next key.
     confirming: Option<usize>,
 }
 
@@ -164,13 +215,13 @@ impl Switcher {
         &self.choice
     }
 
-    /// The queue whose removal the switcher asks about.
+    /// The queue whose dismissal the switcher asks about.
     pub fn confirming(&self) -> Option<&QueueRow> {
         self.choice.rows.get(self.confirming?)
     }
 
-    /// Takes `choice`, the queues looked at again after a removal. The
-    /// cursor keeps its place, on the row that took the removed one's
+    /// Takes `choice`, the queues looked at again after a dismissal. The
+    /// cursor keeps its place, on the row that took the dismissed one's
     /// place, and never lands on the new-queue row, where a letter would
     /// type instead of acting on the list.
     pub fn refresh(&mut self, choice: QueueChoice) {
@@ -225,7 +276,11 @@ impl Switcher {
         if let Some(row) = self.confirming.take() {
             return match key.code {
                 KeyCode::Enter | KeyCode::Char('y') if !control => {
-                    SwitcherKey::Remove(self.choice.rows[row].location.clone())
+                    let row = &self.choice.rows[row];
+                    match row.dismissal() {
+                        Dismissal::Delete => SwitcherKey::Delete(row.location.clone()),
+                        Dismissal::Hide => SwitcherKey::Hide(row.location.clone()),
+                    }
                 }
                 _ => SwitcherKey::Stay,
             };
@@ -258,21 +313,21 @@ impl Switcher {
             KeyCode::Up | KeyCode::Char('k') => self.move_cursor(false),
             KeyCode::Down | KeyCode::Char('j') => self.move_cursor(true),
             KeyCode::Enter => self.enter(),
-            KeyCode::Backspace => self.ask_to_remove(),
+            KeyCode::Backspace => self.ask_to_dismiss(),
             _ => SwitcherKey::Stay,
         }
     }
 
-    /// `backspace` on a queue's row: asks before it removes the queue, or
-    /// says why it does not (spec section 7.6). A queue where sessions
-    /// wait is removed only by `asqr queues remove --force`, deliberately
-    /// on the command line.
-    fn ask_to_remove(&mut self) -> SwitcherKey {
+    /// `backspace` on a queue's row: asks before it deletes or hides the
+    /// queue, or says why it does not (spec section 7.6). A queue where
+    /// sessions wait is hidden only by `asqr queues hide --force`,
+    /// deliberately on the command line.
+    fn ask_to_dismiss(&mut self) -> SwitcherKey {
         let Some(row) = self.choice.rows.get(self.cursor) else {
             return SwitcherKey::Stay;
         };
-        match not_removed(row) {
-            Some(why) => SwitcherKey::CannotRemove(why),
+        match why_not_dismissed(row) {
+            Some(why) => SwitcherKey::CannotDismiss(why),
             None => {
                 self.confirming = Some(self.cursor);
                 SwitcherKey::Stay
@@ -280,15 +335,17 @@ impl Switcher {
         }
     }
 
-    /// Whether `backspace` on the row under the cursor asks to remove its
-    /// queue, which the key bar names.
-    pub fn removes_under_cursor(&self) -> bool {
-        !self.typing
-            && self
-                .choice
-                .rows
-                .get(self.cursor)
-                .is_some_and(|row| not_removed(row).is_none())
+    /// What `backspace` does on the row under the cursor, for the key bar:
+    /// `None` on the new-queue row and while it types.
+    pub fn backspace_under_cursor(&self) -> Option<Backspace> {
+        if self.typing {
+            return None;
+        }
+        let row = self.choice.rows.get(self.cursor)?;
+        Some(Backspace {
+            dismissal: row.dismissal(),
+            refused: why_not_dismissed(row).is_some(),
+        })
     }
 
     /// Takes text the person pasted: on the new-queue row it goes into the
@@ -360,10 +417,13 @@ impl Switcher {
     }
 }
 
-/// Why the switcher does not remove the queue of `row`, if it does not.
-fn not_removed(row: &QueueRow) -> Option<Why> {
+/// Why the switcher does not dismiss the queue of `row`, if it does not.
+fn why_not_dismissed(row: &QueueRow) -> Option<Why> {
     if row.watched {
-        Some(Why::Watched(row.label.clone()))
+        Some(Why::Watched {
+            label: row.label.clone(),
+            dismissal: row.dismissal(),
+        })
     } else if row.location.name().is_none() {
         Some(Why::Dir)
     } else if row.location.is_default() {
@@ -393,6 +453,7 @@ mod tests {
             agent_dir: None,
             waiting,
             watched,
+            empty: false,
         }
     }
 
@@ -666,10 +727,10 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // Removing a queue
+    // Dismissing a queue
     // -----------------------------------------------------------------
 
-    /// The switcher with its cursor on `work`, a queue it may remove.
+    /// The switcher with its cursor on `work`, a queue it may hide.
     fn on_work() -> Switcher {
         let mut switcher = switcher();
         switcher.handle(key(KeyCode::Down));
@@ -679,7 +740,7 @@ mod tests {
     }
 
     #[test]
-    fn backspace_on_a_free_queue_asks_before_it_removes() {
+    fn backspace_on_a_free_queue_asks_before_it_hides() {
         let mut switcher = on_work();
 
         assert_eq!(switcher.handle(key(KeyCode::Backspace)), SwitcherKey::Stay);
@@ -691,16 +752,114 @@ mod tests {
     }
 
     #[test]
-    fn enter_or_y_removes_the_queue_asked_about() {
+    fn enter_or_y_hides_the_queue_asked_about() {
         for confirm in [key(KeyCode::Enter), char('y')] {
             let mut switcher = on_work();
             switcher.handle(key(KeyCode::Backspace));
 
             assert_eq!(
                 switcher.handle(confirm),
-                SwitcherKey::Remove(named("work")),
+                SwitcherKey::Hide(named("work")),
                 "{confirm:?}"
             );
+            assert_eq!(switcher.confirming(), None);
+        }
+    }
+
+    #[test]
+    fn backspace_and_y_on_an_empty_queue_delete_it() {
+        for confirm in [key(KeyCode::Enter), char('y')] {
+            let mut choice = choice();
+            choice.rows[2].empty = true;
+            let mut switcher = Switcher::new(choice);
+            switcher.handle(key(KeyCode::Down));
+            switcher.handle(key(KeyCode::Down));
+            switcher.handle(key(KeyCode::Backspace));
+
+            assert_eq!(
+                switcher.handle(confirm),
+                SwitcherKey::Delete(named("work")),
+                "{confirm:?}"
+            );
+            assert_eq!(switcher.confirming(), None);
+        }
+    }
+
+    #[test]
+    fn the_backspace_hint_follows_the_row_under_the_cursor() {
+        let mut choice = choice();
+        choice.rows[2].empty = true;
+        let mut switcher = Switcher::new(choice);
+        let hint = |dismissal, refused| Some(Backspace { dismissal, refused });
+
+        assert_eq!(
+            switcher.backspace_under_cursor(),
+            hint(Dismissal::Hide, true),
+            "watched"
+        );
+        switcher.handle(key(KeyCode::Down));
+        assert_eq!(
+            switcher.backspace_under_cursor(),
+            hint(Dismissal::Hide, true),
+            "default"
+        );
+        switcher.handle(key(KeyCode::Down));
+        assert_eq!(
+            switcher.backspace_under_cursor(),
+            hint(Dismissal::Delete, false),
+            "empty"
+        );
+        switcher.handle(key(KeyCode::Down));
+        assert_eq!(switcher.backspace_under_cursor(), None, "the name row");
+        switcher.handle(key(KeyCode::Esc));
+        assert_eq!(switcher.backspace_under_cursor(), None, "after esc");
+    }
+
+    #[test]
+    fn the_default_and_a_dir_queue_never_count_as_deleted() {
+        let mut default = row("default", 0, false);
+        default.empty = true;
+        let mut dir = row("work", 0, false);
+        dir.location = QueueLocation::at("/home/me/queue");
+        dir.empty = true;
+        let mut empty = row("scratch", 0, false);
+        empty.empty = true;
+
+        assert_eq!(default.dismissal(), Dismissal::Hide);
+        assert_eq!(dir.dismissal(), Dismissal::Hide);
+        assert_eq!(empty.dismissal(), Dismissal::Delete);
+        assert_eq!(
+            row("scratch", 0, false).dismissal(),
+            Dismissal::Hide,
+            "it held data"
+        );
+    }
+
+    #[test]
+    fn the_watched_queue_says_what_backspace_would_do() {
+        let mut choice = choice();
+        choice.rows[0].empty = true;
+        let mut switcher = Switcher::new(choice);
+
+        assert_eq!(
+            switcher.handle(key(KeyCode::Backspace)),
+            SwitcherKey::CannotDismiss(Why::Watched {
+                label: "asqr-todos".into(),
+                dismissal: Dismissal::Delete
+            })
+        );
+    }
+
+    #[test]
+    fn a_control_key_does_not_confirm_the_question() {
+        for confirm in [
+            KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL),
+            KeyEvent::new(KeyCode::Enter, KeyModifiers::CONTROL),
+        ] {
+            let mut switcher = on_work();
+            switcher.handle(key(KeyCode::Backspace));
+
+            assert_eq!(switcher.handle(confirm), SwitcherKey::Stay, "{confirm:?}");
             assert_eq!(switcher.confirming(), None);
         }
     }
@@ -739,15 +898,18 @@ mod tests {
     }
 
     #[test]
-    fn the_watched_queue_is_not_removed() {
+    fn the_watched_queue_is_not_dismissed() {
         assert_eq!(
             switcher().handle(key(KeyCode::Backspace)),
-            SwitcherKey::CannotRemove(Why::Watched("asqr-todos".into()))
+            SwitcherKey::CannotDismiss(Why::Watched {
+                label: "asqr-todos".into(),
+                dismissal: Dismissal::Hide
+            })
         );
     }
 
     #[test]
-    fn a_queue_where_sessions_wait_is_not_removed_here() {
+    fn a_queue_where_sessions_wait_is_not_dismissed_here() {
         let mut choice = choice();
         choice.rows[2].waiting = 3;
         let mut switcher = Switcher::new(choice);
@@ -756,7 +918,7 @@ mod tests {
 
         assert_eq!(
             switcher.handle(key(KeyCode::Backspace)),
-            SwitcherKey::CannotRemove(Why::Waiting {
+            SwitcherKey::CannotDismiss(Why::Waiting {
                 label: "work".into(),
                 waiting: 3
             })
@@ -765,7 +927,7 @@ mod tests {
     }
 
     #[test]
-    fn the_default_queue_is_not_removed() {
+    fn the_default_queue_is_not_dismissed() {
         let mut choice = choice();
         choice.rows[1].waiting = 0;
         let mut switcher = Switcher::new(choice);
@@ -773,12 +935,12 @@ mod tests {
 
         assert_eq!(
             switcher.handle(key(KeyCode::Backspace)),
-            SwitcherKey::CannotRemove(Why::Default)
+            SwitcherKey::CannotDismiss(Why::Default)
         );
     }
 
     #[test]
-    fn a_dir_queue_is_not_removed() {
+    fn a_dir_queue_is_not_dismissed() {
         let mut choice = choice();
         choice.rows.insert(
             0,
@@ -788,6 +950,7 @@ mod tests {
                 agent_dir: Some("~/queue".into()),
                 waiting: 0,
                 watched: false,
+                empty: false,
             },
         );
         let mut switcher = Switcher::new(choice);
@@ -796,7 +959,7 @@ mod tests {
 
         assert_eq!(
             switcher.handle(key(KeyCode::Backspace)),
-            SwitcherKey::CannotRemove(Why::Dir)
+            SwitcherKey::CannotDismiss(Why::Dir)
         );
     }
 
@@ -811,7 +974,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refresh_after_removing_the_last_row_puts_the_cursor_on_the_row_above() {
+    fn a_refresh_after_dismissing_the_last_row_puts_the_cursor_on_the_row_above() {
         let mut switcher = on_work();
         switcher.handle(key(KeyCode::Backspace));
         let mut left = choice();
@@ -839,7 +1002,7 @@ mod tests {
         assert_eq!(
             switcher.cursor(),
             1,
-            "the row that took the removed one's place"
+            "the row that took the dismissed one's place"
         );
     }
 

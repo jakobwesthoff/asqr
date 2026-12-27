@@ -197,29 +197,29 @@ enum Command {
     },
 
     /// List the finished sessions, newest first, with the reference that
-    /// `asqr replay` takes.
+    /// `asqr replay` takes; or compact, prune or delete them.
     History {
         /// Print the list as JSON.
         #[arg(long)]
         json: bool,
 
         /// List the finished sessions of every queue under the data
-        /// directory.
+        /// directory, or, with --queue or --dir, every finished session of
+        /// that queue.
         #[arg(long)]
         all: bool,
 
-        /// List at most this many sessions per queue, the newest first.
-        #[arg(
-            long,
-            value_name = "COUNT",
-            default_value_t = history::DEFAULT_LIMIT,
-            value_parser = history::parse_limit
-        )]
-        limit: usize,
+        /// List at most this many sessions per queue, the newest first: 10
+        /// when not given, all of them for --all with --queue or --dir.
+        #[arg(long, value_name = "COUNT", value_parser = history::parse_limit)]
+        limit: Option<usize>,
 
         /// List only sessions finished within this age, such as 2d or 3w.
         #[arg(long, value_name = "AGE", value_parser = prune::parse_age)]
         since: Option<Duration>,
+
+        #[command(subcommand)]
+        action: Option<HistoryAction>,
     },
 
     /// Open a finished session read-only, by the reference `asqr history`
@@ -248,50 +248,12 @@ enum Command {
         #[arg(long)]
         json: bool,
 
-        /// List the queues taken out of the lists instead.
+        /// List the hidden queues instead.
         #[arg(long)]
-        removed: bool,
+        hidden: bool,
 
         #[command(subcommand)]
         action: Option<QueuesAction>,
-    },
-
-    /// Bundle sessions and results older than 30 days into month bundles.
-    Compact {
-        /// Compact every named queue instead of the chosen one, skipping
-        /// those another asqr watches.
-        #[arg(long)]
-        all: bool,
-    },
-
-    /// List, and with --yes remove, archived sessions and results of
-    /// months older than an age.
-    Prune {
-        /// Remove what lies in months older than this age, such as 90d, 5w
-        /// or 6mo: days, weeks (w), months of 30 days (mo) or years of 365
-        /// days (y), at least 30d.
-        #[arg(
-            long,
-            value_name = "AGE",
-            value_parser = prune::parse_prune_age,
-            required_unless_present_any = ["session", "results"],
-            conflicts_with = "session"
-        )]
-        older_than: Option<Duration>,
-
-        /// Remove one finished session, by the reference `asqr history`
-        /// prints, with the kept files only it used; its result stays.
-        #[arg(long, value_name = "REF")]
-        session: Option<String>,
-
-        /// Remove; without it, prune only lists what it would remove.
-        #[arg(long)]
-        yes: bool,
-
-        /// Refused with a pointer to `--older-than`. It stands in for
-        /// `--older-than` so that clap does not ask for that first.
-        #[arg(long, hide = true)]
-        results: bool,
     },
 
     /// Print the agent skill of this asqr or one of its parts, or install
@@ -321,15 +283,83 @@ enum Command {
 /// What `asqr queues` does besides listing.
 #[derive(Debug, Subcommand)]
 enum QueuesAction {
-    /// Take a queue out of the lists for new work; its finished sessions
-    /// stay for `asqr history` and `asqr replay`.
-    Remove {
+    /// Hide a queue: take it out of the lists for new work; its finished
+    /// sessions stay for `asqr history` and `asqr replay`.
+    Hide {
         /// The queue's name.
         name: String,
 
-        /// Also remove a queue in which sessions wait, rejecting them.
+        /// Also hide a queue in which sessions wait, rejecting them.
         #[arg(long)]
         force: bool,
+    },
+
+    /// List, and with --yes delete, a named queue with all its history:
+    /// sessions, results, drafts, month bundles and kept files. Or, with
+    /// --empty, every named queue that nobody watches and that holds
+    /// nothing.
+    Delete {
+        /// The queue's name; --queue, --dir and the tmux session never
+        /// choose it.
+        #[arg(
+            value_name = "NAME",
+            required_unless_present = "empty",
+            conflicts_with = "empty"
+        )]
+        name: Option<String>,
+
+        /// Every named queue that holds nothing, instead of one queue.
+        #[arg(long)]
+        empty: bool,
+
+        /// Also delete a queue in which sessions wait, rejecting them
+        /// first.
+        #[arg(long, conflicts_with = "empty")]
+        force: bool,
+
+        /// Delete; without it, only list what would be deleted.
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+/// What `asqr history` does besides listing.
+#[derive(Debug, Subcommand)]
+enum HistoryAction {
+    /// Bundle sessions and results older than 30 days into month bundles.
+    Compact {
+        /// Compact every named queue instead of the chosen one, skipping
+        /// those another asqr watches.
+        #[arg(long)]
+        all: bool,
+    },
+
+    /// List, and with --yes delete, archived sessions and results of
+    /// months older than an age.
+    Prune {
+        /// Delete what lies in months older than this age, such as 90d, 5w
+        /// or 6mo: days, weeks (w), months of 30 days (mo) or years of 365
+        /// days (y), at least 30d.
+        #[arg(long, value_name = "AGE", value_parser = prune::parse_prune_age)]
+        older_than: Duration,
+
+        /// Delete; without it, only list what would be deleted.
+        #[arg(long)]
+        yes: bool,
+    },
+
+    /// List, and with --yes delete, one finished session by the reference
+    /// `asqr history` prints, with the kept files only it showed; its
+    /// result stays.
+    Delete {
+        /// The last characters of the session's reference: at least 6, in
+        /// any case.
+        #[arg(value_name = "REF")]
+        reference: String,
+
+        /// Delete; without it, only list what would be deleted.
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -641,16 +671,44 @@ fn dispatch_with(
             all,
             limit,
             since,
+            action: None,
         } => history::run(
             &location,
             root.as_deref(),
             history::HistoryOptions {
                 all,
+                queue_flag: origin == Origin::Flag,
                 since,
                 limit,
                 json,
             },
         ),
+        // `--json`, `--all`, `--limit` and `--since` are flags of `history`
+        // that clap takes before a subcommand; they shape a listing only.
+        Command::History {
+            action: Some(_),
+            json,
+            all,
+            limit,
+            since,
+        } if json || all || limit.is_some() || since.is_some() => {
+            eprintln!(
+                "error: --json, --all, --limit and --since only apply to listing the history"
+            );
+            Exit::Usage
+        }
+        Command::History {
+            action: Some(HistoryAction::Compact { all }),
+            ..
+        } => compact::run(&location, root.as_deref(), all),
+        Command::History {
+            action: Some(HistoryAction::Prune { older_than, yes }),
+            ..
+        } => prune::run(&location, older_than, yes),
+        Command::History {
+            action: Some(HistoryAction::Delete { reference, yes }),
+            ..
+        } => prune::run_session(&location, root.as_deref(), &reference, yes),
         Command::Replay {
             reference,
             json,
@@ -671,36 +729,35 @@ fn dispatch_with(
         ),
         Command::Queues {
             json,
-            removed,
+            hidden,
             action: None,
-        } => queues::run(root.as_deref(), tmux, json, removed),
-        // `--json` and `--removed` are flags of `queues` that clap takes
+        } => queues::run(root.as_deref(), tmux, json, hidden),
+        // `--json` and `--hidden` are flags of `queues` that clap takes
         // before a subcommand; they shape a listing only.
-        Command::Queues { json: true, .. } | Command::Queues { removed: true, .. } => {
-            eprintln!("error: --json and --removed only apply to listing the queues");
+        Command::Queues { json: true, .. } | Command::Queues { hidden: true, .. } => {
+            eprintln!("error: --json and --hidden only apply to listing the queues");
             Exit::Usage
         }
         Command::Queues {
-            action: Some(QueuesAction::Remove { name, force }),
+            action: Some(QueuesAction::Hide { name, force }),
             ..
-        } => queues::run_remove(root.as_deref(), tmux, &name, force),
-        Command::Compact { all } => compact::run(&location, root.as_deref(), all),
-        Command::Prune { results: true, .. } => {
-            eprintln!(
-                "error: --results is gone: asqr moves results older than 30 days into the archive, where `asqr prune --older-than <age>` removes them with their month"
-            );
-            Exit::Usage
-        }
-        Command::Prune {
-            older_than,
-            session,
-            yes,
-            results: false,
-        } => match (older_than, session) {
-            (_, Some(reference)) => prune::run_session(&location, root.as_deref(), &reference, yes),
-            (Some(older_than), None) => prune::run(&location, root.as_deref(), older_than, yes),
-            (None, None) => unreachable!("clap requires one of --older-than and --session"),
-        },
+        } => queues::run_hide(root.as_deref(), tmux, &name, force),
+        Command::Queues {
+            action:
+                Some(QueuesAction::Delete {
+                    name: Some(name),
+                    force,
+                    yes,
+                    ..
+                }),
+            ..
+        } => queues::run_delete(root.as_deref(), tmux, &name, force, yes),
+        Command::Queues {
+            action: Some(QueuesAction::Delete {
+                name: None, yes, ..
+            }),
+            ..
+        } => queues::run_delete_empty(root.as_deref(), yes),
         Command::Skill { part, install } => skill::run(part.as_deref(), install.as_deref()),
         Command::Validate { file } => format::run_validate(&file),
         Command::Schema { result } => format::run_schema(result),
@@ -1809,27 +1866,50 @@ mod tests {
     }
 
     #[test]
-    fn prune_without_a_data_directory_prunes_the_queue_directory_alone() {
+    fn history_prune_without_a_data_directory_prunes_the_queue_directory_alone() {
         let scratch = tempfile::tempdir().expect("temp dir");
         let dir = scratch.path().to_str().expect("UTF-8 temp path");
-        let cli = Cli::try_parse_from(["asqr", "--dir", dir, "prune", "--older-than", "30d"])
-            .expect("parses");
+        let cli = Cli::try_parse_from([
+            "asqr",
+            "--dir",
+            dir,
+            "history",
+            "prune",
+            "--older-than",
+            "30d",
+        ])
+        .expect("parses");
 
         let exit = dispatch(cli, Environment::default(), &Unasked, None, None, |_| {
-            unreachable!("no TUI for prune")
+            unreachable!("no TUI for history prune")
         });
 
         assert_eq!(exit, Exit::Success);
     }
 
     #[test]
-    fn compact_all_without_a_data_directory_is_a_failure() {
+    fn history_compact_all_without_a_data_directory_is_a_failure() {
         let scratch = tempfile::tempdir().expect("temp dir");
         let dir = scratch.path().to_str().expect("UTF-8 temp path");
-        let cli = Cli::try_parse_from(["asqr", "--dir", dir, "compact", "--all"]).expect("parses");
+        let cli = Cli::try_parse_from(["asqr", "--dir", dir, "history", "compact", "--all"])
+            .expect("parses");
 
         let exit = dispatch(cli, Environment::default(), &Unasked, None, None, |_| {
-            unreachable!("no TUI for compact")
+            unreachable!("no TUI for history compact")
+        });
+
+        assert_eq!(exit, Exit::Failure);
+    }
+
+    #[test]
+    fn queues_delete_empty_without_a_data_directory_is_a_failure() {
+        let scratch = tempfile::tempdir().expect("temp dir");
+        let dir = scratch.path().to_str().expect("UTF-8 temp path");
+        let cli = Cli::try_parse_from(["asqr", "--dir", dir, "queues", "delete", "--empty"])
+            .expect("parses");
+
+        let exit = dispatch(cli, Environment::default(), &Unasked, None, None, |_| {
+            unreachable!("no TUI for queues delete")
         });
 
         assert_eq!(exit, Exit::Failure);
@@ -2012,6 +2092,79 @@ mod tests {
             exit,
             Exit::Failure,
             "no session ends so in the one directory named"
+        );
+    }
+    /// Every file under `dir`, but build output and version control.
+    fn collect_files(dir: &Path, files: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries {
+            let path = entry.expect("readable entry").path();
+            let name = path.file_name().and_then(|name| name.to_str());
+            if matches!(name, Some("target" | ".git")) {
+                continue;
+            }
+            if path.is_dir() {
+                collect_files(&path, files);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+
+    /// Every text a person or an agent reads in the repository names the
+    /// commands as they are (ADR 116): an old form is an unknown command, so
+    /// a hint that names one leads into a usage error. The ADRs and the
+    /// changelog record earlier versions and are not read.
+    #[test]
+    fn no_text_names_a_command_asqr_no_longer_knows() {
+        // Each old form is built from two halves, so that this file does not
+        // contain it.
+        let old_forms = [
+            ("asqr queues ", "remove"),
+            ("queues --", "removed"),
+            ("asqr ", "compact"),
+            ("asqr ", "prune"),
+            ("prune --", "session"),
+        ]
+        .map(|(head, tail)| format!("{head}{tail}"));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+
+        let mut files = vec![root.join("README.md"), root.join("docs/spec.md")];
+        for dir in ["src", "tests", "tools", "skills/asqr"] {
+            collect_files(&root.join(dir), &mut files);
+        }
+        let mut hits = Vec::new();
+        for file in files {
+            // A file that is no UTF-8 text, such as a font, names no command.
+            let Ok(text) = std::fs::read_to_string(&file) else {
+                continue;
+            };
+            // Markdown and comments wrap a command across lines, so each file
+            // is read as one line without the comment markers.
+            let text = text
+                .lines()
+                .map(|line| {
+                    let line = line.trim();
+                    ["///", "//!", "//"]
+                        .iter()
+                        .find_map(|marker| line.strip_prefix(marker))
+                        .unwrap_or(line)
+                        .trim()
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            for old in &old_forms {
+                if text.contains(old.as_str()) {
+                    hits.push(format!("{}: {old}", file.display()));
+                }
+            }
+        }
+
+        assert!(
+            hits.is_empty(),
+            "texts that name an unknown command: {hits:#?}"
         );
     }
 }

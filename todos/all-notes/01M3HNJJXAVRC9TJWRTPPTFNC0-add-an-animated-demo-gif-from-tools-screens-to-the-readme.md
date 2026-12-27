@@ -30,10 +30,11 @@ with the same `just screens` that refreshes the guide's pictures.
 
 - `tools/screens`: a scene option that keeps every frame
   (`src/play.rs`), a frame delay in the scene format (`src/scene.rs`),
-  writing the GIF (`src/lib.rs`), and a GIF encoder in its
-  `Cargo.toml` (a dev tool, not published).
-- ADR 89 says that `tools/screens` writes GIFs too. It came after
-  0.15.0 (lead, 2026-10-31), so while no release contains it, it is
-  changed in place; after a release a new ADR amends it.
+  writing the GIF (`src/lib.rs`). The `image` crate it already uses has
+  a GIF encoder in its default features.
+- A new ADR that amends ADR 89, which names only PNG pictures and is
+  released since 0.16.0: `tools/screens` writes GIFs too.
+- An absolute URL for the GIF in the README, as the published crate
+  leaves out `docs/`.
 - The frames are drawn cells, so the GIF shows cell changes, not a real
   terminal's timing.

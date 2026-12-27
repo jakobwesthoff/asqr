@@ -179,8 +179,9 @@ pub(super) fn run(
             pick,
         });
     }
-    // The lock comes before the layout: `prune` removes an unwatched
-    // queue, and once this process holds the lock, the queue is watched.
+    // The lock comes before the layout: `asqr queues delete --empty` deletes an
+    // unwatched queue, and once this process holds the lock, the queue is
+    // watched.
     let lock = match lock_queue(&location, pane) {
         Ok(lock) => lock,
         Err(LockError::Held(holder)) => {

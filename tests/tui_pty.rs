@@ -1259,6 +1259,66 @@ fn the_tui_pins_its_queue_in_the_session_of_its_pane() {
     assert_eq!(pins, ["set-environment -t %7 ASQR_SESSION_QUEUE work"]);
 }
 
+/// An asqr that quits on a named queue that holds nothing deletes the
+/// queue (ADR 114).
+#[test]
+fn quitting_asqr_deletes_its_empty_named_queue() {
+    let sandbox = Sandbox::new();
+    let mut tui = Tui::start_with(
+        &sandbox,
+        &["--queue", "scratch", "--no-notify"],
+        PASSTHROUGH_ON,
+        &[],
+    );
+    tui.answer_the_query(NO_GRAPHICS);
+    tui.wait_for("Nothing to answer");
+    tui.press("q");
+
+    assert_eq!(tui.wait_for_exit(), 0);
+    let scratch = asqr::queue::QueueLocation::named(&sandbox.data_dir(), "scratch");
+    assert!(!scratch.dir().exists(), "the empty queue is deleted");
+}
+
+#[test]
+fn quitting_asqr_keeps_its_queue_with_history() {
+    let sandbox = Sandbox::new();
+    let old = used_and_finished(&sandbox, "old");
+    let mut tui = Tui::start_with(
+        &sandbox,
+        &["--queue", "old", "--no-notify"],
+        PASSTHROUGH_ON,
+        &[],
+    );
+    tui.answer_the_query(NO_GRAPHICS);
+    tui.wait_for("Nothing to answer");
+    tui.press("q");
+
+    assert_eq!(tui.wait_for_exit(), 0);
+    assert!(old.outbox().join("earlier.json").is_file());
+    assert!(old.active_marker().is_file());
+    assert!(old.inbox().is_dir(), "no part of the queue is taken apart");
+}
+
+/// Quitting the first-start screen ends asqr on a queue it holds as well.
+#[test]
+fn quitting_the_first_start_deletes_the_empty_queue() {
+    let sandbox = Sandbox::new();
+    let mut tui = Tui::start_first_time(
+        &sandbox,
+        &["--queue", "scratch", "--no-notify"],
+        PASSTHROUGH_ON,
+        &[],
+    );
+    tui.answer_the_query(NO_GRAPHICS);
+    tui.wait_for(FIRST_START_QUESTION);
+    tui.press("q");
+
+    assert_eq!(tui.wait_for_exit(), 0);
+    let scratch = asqr::queue::QueueLocation::named(&sandbox.data_dir(), "scratch");
+    assert!(!scratch.dir().exists(), "the empty queue is deleted");
+    assert!(!settings_file(&sandbox).exists(), "nothing was answered");
+}
+
 /// Asks session `id`, `SESSION` under that id, into queue `queue`.
 fn ask_into(sandbox: &Sandbox, queue: &str, id: &str) {
     let file = sandbox.file(
@@ -1359,9 +1419,9 @@ fn used_and_finished(sandbox: &Sandbox, queue: &str) -> asqr::queue::QueueLocati
 }
 
 /// `backspace` on a queue in the switcher asks in the status line, and `y`
-/// takes the queue out of the lists and keeps its history (ADR 108).
+/// hides the queue and keeps its history (ADR 108).
 #[test]
-fn backspace_and_y_in_the_switcher_take_a_queue_out_of_the_lists() {
+fn backspace_and_y_in_the_switcher_hide_a_queue() {
     let sandbox = Sandbox::new();
     let old = used_and_finished(&sandbox, "old");
     let mut tui = Tui::start_with(
@@ -1376,11 +1436,11 @@ fn backspace_and_y_in_the_switcher_take_a_queue_out_of_the_lists() {
     tui.wait_for("◀ this asqr");
     // The rows: default, old, work; the cursor opens on work.
     tui.press("k");
-    tui.wait_for("backspace  remove");
+    tui.wait_for("backspace  hide");
     tui.send("\x7f");
-    tui.wait_for("remove queue old from the lists? Its history stays.");
+    tui.wait_for("hide queue old? Its history stays.");
     tui.press("y");
-    tui.wait_for("removed queue old");
+    tui.wait_for("hid queue old");
     tui.press("q");
     tui.wait_for("Nothing to answer");
     tui.press("q");
@@ -1398,10 +1458,72 @@ fn backspace_and_y_in_the_switcher_take_a_queue_out_of_the_lists() {
     );
 }
 
-/// The start picker removes a queue the same way and stays open on what is
+/// `backspace` on a queue that holds nothing deletes it after a question
+/// (ADR 114).
+#[test]
+fn backspace_and_y_in_the_switcher_delete_an_empty_queue() {
+    let sandbox = Sandbox::new();
+    let scratch = asqr::queue::QueueLocation::named(&sandbox.data_dir(), "scratch");
+    scratch.create_layout().expect("an empty queue");
+    let mut tui = Tui::start_with(
+        &sandbox,
+        &["--queue", "work", "--no-notify"],
+        PASSTHROUGH_ON,
+        &[],
+    );
+    tui.answer_the_query(NO_GRAPHICS);
+    tui.wait_for("Nothing to answer");
+    tui.press("w");
+    tui.wait_for("◀ this asqr");
+    // The rows: default, scratch, work; the cursor opens on work.
+    tui.press("k");
+    tui.wait_for("backspace  delete");
+    tui.send("\x7f");
+    tui.wait_for("delete queue scratch? It holds nothing.");
+    tui.press("y");
+    tui.wait_for("deleted queue scratch");
+    tui.wait_until_gone("  scratch ");
+    tui.press("q");
+    tui.wait_for("Nothing to answer");
+    tui.press("q");
+
+    assert_eq!(tui.wait_for_exit(), 0);
+    assert!(!scratch.dir().exists(), "the queue is deleted");
+}
+
+/// A queue the switcher leaves stays, empty as it is; the queue asqr quits
+/// on goes (ADR 114).
+#[test]
+fn leaving_an_empty_queue_through_the_switcher_keeps_it_until_a_quit_on_it() {
+    let sandbox = Sandbox::new();
+    let second = asqr::queue::QueueLocation::named(&sandbox.data_dir(), "second");
+    second.create_layout().expect("an empty queue");
+    let mut tui = Tui::start_with(
+        &sandbox,
+        &["--queue", "first", "--no-notify"],
+        PASSTHROUGH_ON,
+        &[],
+    );
+    tui.answer_the_query(NO_GRAPHICS);
+    tui.wait_for("Nothing to answer");
+    tui.press("w");
+    tui.wait_for("◀ this asqr");
+    // The rows: default, first, second; the cursor opens on first.
+    tui.press("j");
+    tui.send("\r");
+    tui.wait_for("watching second");
+    tui.press("q");
+
+    assert_eq!(tui.wait_for_exit(), 0);
+    let first = asqr::queue::QueueLocation::named(&sandbox.data_dir(), "first");
+    assert!(first.dir().is_dir(), "the queue the switcher left stays");
+    assert!(!second.dir().exists(), "the queue asqr quit on is deleted");
+}
+
+/// The start picker hides a queue the same way and stays open on what is
 /// left.
 #[test]
-fn backspace_and_y_in_the_picker_take_a_queue_out_of_the_lists() {
+fn backspace_and_y_in_the_picker_hide_a_queue() {
     let sandbox = Sandbox::new();
     let old = used_and_finished(&sandbox, "old");
     used_and_finished(&sandbox, "other");
@@ -1411,14 +1533,38 @@ fn backspace_and_y_in_the_picker_take_a_queue_out_of_the_lists() {
     // The rows: default, old, other; the cursor opens on default.
     tui.press("j");
     tui.send("\x7f");
-    tui.wait_for("remove queue old from the lists?");
+    tui.wait_for("hide queue old?");
     tui.press("y");
-    tui.wait_for("removed queue old");
+    tui.wait_for("hid queue old");
     tui.wait_until_gone("  old ");
     tui.press("q");
 
     assert_eq!(tui.wait_for_exit(), 0);
     assert!(!old.active_marker().exists());
+}
+
+/// The start picker deletes a queue that holds nothing the same way.
+#[test]
+fn backspace_and_y_in_the_picker_delete_an_empty_queue() {
+    let sandbox = Sandbox::new();
+    let idle = asqr::queue::QueueLocation::named(&sandbox.data_dir(), "idle");
+    idle.create_layout().expect("an empty queue");
+    used_and_finished(&sandbox, "old");
+    let mut tui = Tui::start_with(&sandbox, &["--no-notify"], PASSTHROUGH_ON, &[("TMUX", "")]);
+    tui.answer_the_query(NO_GRAPHICS);
+    tui.wait_for("enter  watch");
+    // The rows: default, idle, old; the cursor opens on default.
+    tui.press("j");
+    tui.wait_for("backspace  delete");
+    tui.send("\x7f");
+    tui.wait_for("delete queue idle? It holds nothing.");
+    tui.press("y");
+    tui.wait_for("deleted queue idle");
+    tui.wait_until_gone("  idle ");
+    tui.press("q");
+
+    assert_eq!(tui.wait_for_exit(), 0);
+    assert!(!idle.dir().exists(), "the queue is deleted");
 }
 
 /// A signal while the picker shows ends asqr as it ends the run, and the

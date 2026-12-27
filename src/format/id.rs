@@ -21,6 +21,17 @@ pub fn is_valid_session_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
+/// `name` as a positional argument of a printed command, after its
+/// flags: clap reads a word that starts with `-` as a flag, so such a
+/// name follows `--`.
+pub fn queue_argument(name: &str) -> String {
+    if name.starts_with('-') {
+        format!("-- {name}")
+    } else {
+        name.to_owned()
+    }
+}
+
 /// Whether two session ids name the same session. Ids compare
 /// case-insensitively on every platform, so a case-insensitive file system
 /// (macOS by default) and a case-sensitive one follow the same rules. The
@@ -32,6 +43,12 @@ pub fn same_session_id(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_queue_argument_that_starts_with_a_dash_follows_two_dashes() {
+        assert_eq!(queue_argument("-x"), "-- -x");
+        assert_eq!(queue_argument("work"), "work");
+    }
 
     #[test]
     fn accepts_letters_digits_dash_underscore_and_dot() {

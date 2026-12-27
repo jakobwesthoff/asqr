@@ -20,7 +20,16 @@ use crate::pairing::TmuxPane;
 /// The held lock; dropping it releases the queue.
 #[derive(Debug)]
 pub struct QueueLock {
-    _file: File,
+    file: File,
+}
+
+impl QueueLock {
+    /// Whether this lock is on the file `location`'s lock path names now.
+    /// It is not where the queue was removed while the lock was held and
+    /// made again (see [`take`]).
+    pub(crate) fn guards(&self, location: &QueueLocation) -> io::Result<bool> {
+        still_at(&self.file, &location.lock_file())
+    }
 }
 
 /// Who holds a queue lock, as the lock file says.
@@ -54,15 +63,45 @@ fn open_lock_file(location: &QueueLocation) -> io::Result<File> {
 }
 
 /// Opens the lock file at `path` in the queue at `location`, creating
-/// both where they are missing, as after `asqr prune` removed the queue.
+/// both where they are missing, as after `asqr queues delete --empty`
+/// removed the queue, and again where the queue goes between the two.
 fn open_in_queue(location: &QueueLocation, path: &Path) -> io::Result<File> {
-    std::fs::create_dir_all(location.dir())?;
-    File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
+    open_in_queue_between(location, path, &mut || {})
+}
+
+/// How often [`open_in_queue_between`] makes the queue again.
+const OPEN_ATTEMPTS: u32 = 3;
+
+/// [`open_in_queue`] that calls `between` after the directory exists and
+/// before the file opens: tests remove the queue there.
+///
+/// A process that holds both locks of a queue and finds it empty removes it
+/// (`asqr queues delete --empty`, an asqr quitting on it). That can happen
+/// between the two steps, which leaves the open without a directory. The
+/// directory is made again, as the next use of the queue would. The count is
+/// bounded so that a directory that keeps vanishing ends in its error.
+fn open_in_queue_between(
+    location: &QueueLocation,
+    path: &Path,
+    between: &mut dyn FnMut(),
+) -> io::Result<File> {
+    let mut attempt = 1;
+    loop {
+        std::fs::create_dir_all(location.dir())?;
+        between();
+        let opened = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path);
+        match opened {
+            Err(error) if error.kind() == io::ErrorKind::NotFound && attempt < OPEN_ATTEMPTS => {
+                attempt += 1;
+            }
+            other => return other,
+        }
+    }
 }
 
 /// The outcome of [`take`].
@@ -76,13 +115,13 @@ enum Taken {
 /// Takes the exclusive lock on the lock file at `path`, which `open`
 /// opens, trying `attempts` times, [`LOCK_RETRY`] apart.
 ///
-/// `flock` locks the open file, not its path. `asqr prune` removes the
-/// lock files of a queue it removes while it holds their locks, so a
-/// process that opened one before and waited gets the lock of a file no
-/// path names, which guards nothing: the next process opens a new file at
-/// the path and locks that one too. So a lock taken is kept only on the
-/// file the path still names; otherwise the path is opened again with
-/// `open` and tried at once.
+/// `flock` locks the open file, not its path. `asqr queues delete --empty`
+/// removes the lock files of a queue it removes while it holds their locks, so
+/// a process that opened one before and waited gets the lock of a file no path
+/// names, which guards nothing: the next process opens a new file at the path
+/// and locks that one too. So a lock taken is kept only on the file the path
+/// still names; otherwise the path is opened again with `open` and tried at
+/// once.
 fn take(path: &Path, open: impl FnMut() -> io::Result<File>, attempts: u32) -> io::Result<Taken> {
     take_waiting(path, open, attempts, &mut || {
         std::thread::sleep(LOCK_RETRY);
@@ -171,7 +210,7 @@ pub(crate) fn acquired(attempt: Result<(), TryLockError>) -> io::Result<bool> {
 /// How often, and how far apart, a held lock is tried before the queue
 /// counts as watched: 200 ms in all.
 pub const LOCK_ATTEMPTS: u32 = 10;
-const LOCK_RETRY: std::time::Duration = std::time::Duration::from_millis(20);
+pub(super) const LOCK_RETRY: std::time::Duration = std::time::Duration::from_millis(20);
 
 /// Takes the queue lock for this process, which runs in the tmux pane
 /// `tmux` where given.
@@ -204,28 +243,29 @@ pub fn lock_queue(
     {
         writeln!(file, "tmux {socket} {pane}")?;
     }
-    Ok(QueueLock { _file: file })
+    Ok(QueueLock { file })
 }
 
 /// Takes the queue lock once, without waiting and without writing this
 /// process into the file, or gives `None` while someone holds it: for
-/// `asqr prune`, which removes a queue only while nobody watches it.
+/// `asqr queues delete --empty`, which deletes a queue only while nobody
+/// watches it.
 pub fn try_lock_queue(location: &QueueLocation) -> io::Result<Option<QueueLock>> {
     let path = location.lock_file();
     Ok(match take(&path, || open_lock_file(location), 1)? {
-        Taken::Locked(file) => Some(QueueLock { _file: file }),
+        Taken::Locked(file) => Some(QueueLock { file }),
         Taken::Held(_) => None,
     })
 }
 
-/// Takes the queue lock for a compaction (`asqr compact`), without waiting
-/// longer than `attempts` tries, 20 ms apart; [`LOCK_ATTEMPTS`] is the
+/// Takes the queue lock for a compaction (`asqr history compact`), without
+/// waiting longer than `attempts` tries, 20 ms apart; [`LOCK_ATTEMPTS`] is the
 /// number a start uses. `lock_holder` takes a shared lock for a moment, as
 /// every TUI and command that looks at a queue does, so a single attempt
 /// can meet it and report a queue as watched that nobody watches.
 ///
 /// The file names this process as `pid <pid> on <host>, running asqr
-/// compact`, so a TUI that is refused says who holds the queue.
+/// history compact`, so a TUI that is refused says who holds the queue.
 pub fn try_lock_queue_for(
     location: &QueueLocation,
     attempts: u32,
@@ -240,7 +280,7 @@ fn try_lock_queue_waiting(
     attempts: u32,
     wait: &mut dyn FnMut(),
 ) -> io::Result<Option<QueueLock>> {
-    match lock_queue_waiting(location, attempts, "asqr compact", wait) {
+    match lock_queue_waiting(location, attempts, "asqr history compact", wait) {
         Ok(lock) => Ok(Some(lock)),
         Err(LockError::Held(_)) => Ok(None),
         Err(LockError::Io(error)) => Err(error),
@@ -248,7 +288,7 @@ fn try_lock_queue_waiting(
 }
 
 /// Takes the queue lock for the command `purpose`, such as `asqr queues
-/// remove`, trying `attempts` times as [`try_lock_queue_for`] does. The file
+/// hide`, trying `attempts` times as [`try_lock_queue_for`] does. The file
 /// names this process as `pid <pid> on <host>, running <purpose>`, so a TUI
 /// that is refused meanwhile says who holds the queue, and a refusal here
 /// names the holder.
@@ -262,7 +302,7 @@ pub fn lock_queue_for(
     })
 }
 
-fn lock_queue_waiting(
+pub(super) fn lock_queue_waiting(
     location: &QueueLocation,
     attempts: u32,
     purpose: &str,
@@ -281,7 +321,7 @@ fn lock_queue_waiting(
         std::process::id(),
         gethostname::gethostname().to_string_lossy()
     )?;
-    Ok(QueueLock { _file: file })
+    Ok(QueueLock { file })
 }
 
 /// Who holds the queue lock, if anyone, without taking it. Commands that
@@ -412,6 +452,52 @@ mod tests {
     }
 
     #[test]
+    fn a_queue_removed_while_its_lock_file_opens_is_made_again() {
+        let (_scratch, location) = queue();
+        location.create_layout().expect("layout");
+        let mut calls = 0;
+
+        let opened = open_in_queue_between(&location, &location.lock_file(), &mut || {
+            calls += 1;
+            if calls == 1 {
+                std::fs::remove_dir_all(location.dir()).expect("queue removed");
+            }
+        });
+
+        assert!(opened.is_ok(), "{opened:?}");
+        assert!(location.lock_file().is_file());
+    }
+
+    #[test]
+    fn a_queue_that_keeps_going_is_an_error_after_three_tries() {
+        let (_scratch, location) = queue();
+        location.create_layout().expect("layout");
+        let mut calls = 0;
+
+        let opened = open_in_queue_between(&location, &location.lock_file(), &mut || {
+            calls += 1;
+            std::fs::remove_dir_all(location.dir()).expect("queue removed");
+        });
+
+        let error = opened.expect_err("the queue never stays");
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        assert_eq!(calls, 3);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_guards_its_queue_until_its_file_is_replaced() {
+        let (_scratch, location) = queue();
+        let held = lock_queue(&location, None).expect("locks");
+        assert!(held.guards(&location).expect("looks"));
+
+        std::fs::remove_file(location.lock_file()).expect("removed");
+        File::create(location.lock_file()).expect("made again");
+
+        assert!(!held.guards(&location).expect("looks"));
+    }
+
+    #[test]
     fn a_holder_check_at_the_same_moment_does_not_refuse_the_start() {
         let (_scratch, location) = queue();
         location.create_layout().expect("layout");
@@ -464,7 +550,7 @@ mod tests {
         assert_eq!(
             holder.text,
             format!(
-                "pid {} on {}, running asqr compact",
+                "pid {} on {}, running asqr history compact",
                 std::process::id(),
                 gethostname::gethostname().to_string_lossy()
             )
@@ -481,18 +567,18 @@ mod tests {
         let (_scratch, location) = queue();
         location.create_layout().expect("layout");
 
-        let held = lock_queue_for(&location, 1, "asqr queues remove").expect("free");
+        let held = lock_queue_for(&location, 1, "asqr queues hide").expect("free");
 
         let holder = lock_holder(&location).expect("readable").expect("held");
         assert_eq!(
             holder.text,
             format!(
-                "pid {} on {}, running asqr queues remove",
+                "pid {} on {}, running asqr queues hide",
                 std::process::id(),
                 gethostname::gethostname().to_string_lossy()
             )
         );
-        match lock_queue_for(&location, 1, "asqr compact") {
+        match lock_queue_for(&location, 1, "asqr history compact") {
             Err(LockError::Held(refused)) => assert_eq!(refused, holder),
             other => panic!("refused with the holder, not {other:?}"),
         }
@@ -731,7 +817,8 @@ mod tests {
     }
 
     /// A waiter opened the lock file at `path`; then it was removed, as
-    /// `asqr prune` removes it, and a new one was made at the path.
+    /// `asqr queues delete --empty` removes it, and a new one was made at the
+    /// path.
     fn stale_lock_file(location: &QueueLocation, path: &std::path::Path) -> File {
         let waiter = open_in_queue(location, path).expect("opens");
         std::fs::remove_file(path).expect("removed");

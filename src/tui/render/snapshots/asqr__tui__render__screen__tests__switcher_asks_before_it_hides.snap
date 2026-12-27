@@ -24,5 +24,5 @@ expression: backend
 "                                                                                "
 "                                                                                "
 "                                                                                "
-"! remove queue asqr-todo from the lists? Its history stays.                     "
-" enter/y  remove   any other key  keep                                          "
+"! hide queue asqr-todo? Its history stays.                                      "
+" enter/y  hide   any other key  keep                                            "

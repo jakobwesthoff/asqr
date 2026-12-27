@@ -5,6 +5,193 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.21.0] - 2026-12-27
+
+### Changed
+
+- A question opens with the cursor on its answer instead of the first
+  row: on the option you picked, on the default while you have not
+  touched the question, or in the own answer where that is your pick.
+  `enter` right after coming to a question keeps that answer, where it
+  picked the first option of a `single` before. A `multi` with several
+  options selected opens on the first of them, and a question without an
+  answer on its first row. A replay does the same.
+- asqr draws images with the final ratatui-image 12.0.0, whose code is
+  that of the 12.0.0-rc.3 it used before.
+- With patine 2.3.0, Markdown renders a few rare inputs differently: the
+  first of two footnote definitions with the same label counts, where the
+  last did; a task marker needs a space, a tab or the end of the line
+  after it, so `- [x]*a*` is a plain list item; and lists nest about 50
+  levels deep, where they nested 64.
+- The other dependencies are updated to their latest versions, among them
+  notify 9.0.1, jiff 1.1.1 and zip 9.10.1. unicode-width
+  stays at 0.2.2 until a ratatui release counts halfwidth sound marks the
+  way 0.2.3 does.
+
+## [0.20.0] - 2026-12-07
+
+### Added
+
+- `asqr queues delete <name>` deletes a named queue with all its history:
+  sessions, results, drafts, month bundles and kept files. Without
+  `--yes` it lists what the queue holds, the results in the outbox apart,
+  and deletes nothing. It refuses a queue another asqr watches and a
+  queue in which sessions wait; `--force` rejects those sessions first,
+  and a `wait` running at that moment ends with 10.
+
+### Changed
+
+- `asqr compact` is `asqr history compact`, `asqr prune --older-than` is
+  `asqr history prune --older-than`, and `asqr prune --session <ref>` is
+  `asqr history delete <ref>`; `asqr compact` and `asqr prune` are
+  unknown commands now. `asqr prune` also deleted the named queues that
+  hold nothing, and `asqr history prune` does not any more: `asqr queues
+  delete --empty` does, and without `--yes` it lists the queues by name
+  where `asqr prune` counted the files it would remove.
+- `asqr queues remove` is `asqr queues hide`, and `asqr queues --removed`
+  is `asqr queues --hidden`; the old forms are unknown commands now. The
+  queue switcher and the start picker say `hide` where they said
+  `remove`, and a session rejected by `asqr queues hide --force` gives
+  the reason `the person hid queue <name> while this session waited in
+  it`.
+- asqr deletes the named queue it watches when it quits and the queue
+  holds nothing but its lock files and `active`: no session, result,
+  draft or archive entry. A queue made by starting asqr in a tmux session
+  and never used no longer stays in `asqr queues`, the queue switcher and
+  the start picker until `asqr prune --older-than <age> --yes`. The default queue, a queue
+  given by `--dir` and a queue directory that is a symbolic link stay, and
+  so does a queue the switcher leaves.
+- `backspace` in the queue switcher and the start picker deletes a queue
+  that holds nothing, after the question `delete queue <name>? It holds
+  nothing.`; a queue with history is taken out of the lists as before.
+  The key bar names `backspace` on every queue row, `delete` or `hide`,
+  dim where the switcher refuses it, and a bar too narrow for every hint
+  leaves `esc/q  close` (`q  quit` in the picker) out before it.
+- The compaction, which runs when asqr starts watching or switches to a
+  queue and on `asqr history compact`, removes the kept files in
+  `archive/files/` that no finished session shows any more, once they
+  were last written more than 24 hours ago. asqr leaves such files
+  behind when it exits while it keeps a session's files; before, they
+  stayed until `asqr prune --older-than` aged them out. `asqr history compact`
+  prints each as `files/<name>: removed, no session shows it`, and the
+  loose copies whose bundles hold them as one line, `files: <n> loose
+  copies removed, their bundles hold them`. A finished session or a
+  bundle that cannot be read leaves every loose kept file in place, and
+  `asqr history compact` names it and exits with 1.
+
+### Fixed
+
+- The compaction could delete the loose copy of a kept file that a
+  session in another month's bundle still needed because that bundle
+  lacked the file; `asqr replay` of that session then reported the copy
+  missing. A loose copy now stays while any session needs it.
+- A command asqr prints for a queue whose name starts with `-`, such as
+  the `--force` hint of `asqr queues hide` and of the queue switcher,
+  now puts the name after `--` (`asqr queues hide --force -- -x`), so it
+  runs as printed; before, the name was read as a flag.
+- On Linux, the TUI scanned its inbox again and again for as long as it
+  was open: the inbox watcher took asqr's own reads of the inbox for
+  changes. It now ignores them. On Linux it also watches only the inbox
+  and no longer each file in it, as the watch of the inbox already
+  reports a file rewritten in place.
+
+## [0.19.0] - 2026-11-20
+
+### Changed
+
+- `asqr history --all` next to `--queue` or `--dir` lists every finished
+  session of that queue, no longer every queue, and the default limit of
+  10 no longer cuts it; `--limit` still does. Without a queue flag,
+  `--all` lists every queue as before, also when `ASQR_QUEUE` or
+  `ASQR_DIR` chose the queue.
+- `min` and `max` of a `multi` question are a target, not a limit. asqr
+  no longer refuses a pick past `max` ("at most N options"); the hint
+  under the question counts the picks, green within the range and yellow
+  outside it, as in "pick up to 3 items · 4 picked". A selection below
+  `min` or above `max` answers the question and comes back in `selected`
+  instead of as skipped. The skill tells agents that the count may fall
+  outside their range. More defaults than `max` is still an invalid
+  session.
+
+### Fixed
+
+- `asqr skill --install` writes the parts first and `SKILL.md` last.
+  `SKILL.md` carries the version stamp, and an install that failed after
+  writing it left a copy stamped as current over missing or older parts,
+  so the hint about an older installed skill stayed silent.
+- On macOS, a session that `asqr ask` dropped could show up in the TUI
+  seconds late or not at all while the system's `fseventsd` was behind,
+  which happens on a machine under heavy load. asqr now watches the inbox
+  through kqueue, which reports from the kernel, and watches each file in
+  the inbox too, so a session file rewritten in place is still reloaded.
+  This takes one file descriptor per waiting session.
+
+## [0.18.0] - 2026-11-16
+
+### Added
+
+- Inside tmux with `focus-events off`, under the Kitty protocol, the
+  status line warns at start: "set tmux's focus-events on, or images may
+  stay blank". Without focus reports, asqr cannot send an image again
+  that tmux dropped while asqr was out of view. The log says that an
+  attached client takes the change only after it detaches and attaches
+  again.
+
+## [0.17.3] - 2026-11-16
+
+### Fixed
+
+- Inside tmux with `allow-passthrough all`, which asqr sets for its own
+  pane under the Kitty protocol, an image that arrived while the tmux
+  client showed another session, or while no client was attached, stayed
+  blank after switching back. tmux passes nothing from a session no
+  client shows. asqr now sends such an image again when it gets the
+  focus back, and writes the deletes of images it let go meanwhile
+  again. That needs `set -g focus-events on`. To tell this case apart
+  from leaving for another window or app, where tmux passes everything,
+  asqr asks tmux after a frame with an image or a delete written while
+  it had no focus. A focus loss less than a second after asqr sent an
+  image or a delete also leads to sending the images again, as does a
+  focus gain with no loss before it. Before 0.12 every focus gain did.
+
+## [0.17.2] - 2026-11-02
+
+### Changed
+
+- With patine 2.2.3, a character reference to a line ending, such as
+  `&#13;` or `&#10;`, in the destination of a link or image shows in the
+  dim `(url)` as `%0D` or `%0A`, where it showed `␍` or `␊`. The URL is
+  two columns wider for each. A link whose destination holds a line
+  ending now always shows the URL: with patine 2.2.2 it stayed hidden
+  where the text repeated the destination, as in `[a&#10;b](a&#10;b)` or
+  the autolink `<http://x/a&#10;b>`. This holds wherever Markdown shows:
+  entries, captions, question texts, intros, option labels and
+  descriptions, and the label of a chosen option in the review. In those
+  text fields a line ending in the text of such a link breaks the line,
+  so the URL shows after the second line.
+
+## [0.17.1] - 2026-11-01
+
+### Fixed
+
+- A text with a footnote that only an unreferenced footnote refers to,
+  such as `[^b]` in `[^z]: sees[^b]` where nothing refers to `[^z]`, is
+  rendered as Markdown. With patine 2.2.1, the Markdown parser panicked on
+  it, and a Markdown entry, a caption, an intro, a question text or an
+  option label showed as plain text instead, below the note "Markdown
+  failed: shown as plain text" in an entry. patine 2.2.2 fixes it.
+
+### Changed
+
+- With patine 2.2.2, a footnote shows only when the text or a footnote
+  that shows refers to it, and the numbers count only those references.
+  Footnotes that refer only to each other or to themselves no longer
+  show, a reference in the alt text of an image no longer shows its note,
+  and a footnote first referenced from a footnote that does not show is
+  numbered by its first reference that shows.
+
 ## [0.17.0] - 2026-11-01
 
 ### Added

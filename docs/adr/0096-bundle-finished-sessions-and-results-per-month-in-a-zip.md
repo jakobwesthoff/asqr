@@ -11,6 +11,10 @@ the `zip` crate reads and writes the month bundles of the archive
 
 Amended by [100. Keep the files a finished session showed](0100-keep-the-files-a-finished-session-showed.md)
 
+Amended by [115. Remove loose kept files no session needs in one sweep](0115-remove-loose-kept-files-no-session-needs-in-one-sweep.md)
+
+Amended by [116. Group the queue and history commands by what they act on](0116-group-the-queue-and-history-commands-by-what-they-act-on.md)
+
 ## Context
 
 - A queue kept every finished session in `archive/` and every result in

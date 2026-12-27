@@ -8,6 +8,7 @@
 //! overlay and keeps what the screen remembers from one draw to the next.
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
@@ -38,13 +39,15 @@ use super::switcher::draw_switcher;
 use super::tabs::tab_bar;
 use super::theme;
 use crate::format::ContextEntry;
-use crate::graphics::{Images, KittyBook, PlacedImage, disarm_placeholders};
+use crate::graphics::{
+    FocusRule, FocusWatch, Images, KittyBook, PlacedImage, Writes, disarm_placeholders,
+};
 use crate::queue::HistoryOutcome;
 use crate::settings::Settings;
 use crate::tui::text_field::FieldShape;
 use crate::tui::{
     App, Extent, Focus, Invalid, Notice, Overlay, PanePage, RowCut, SessionState, Switcher, Tone,
-    removal_question,
+    confirm_question,
 };
 
 /// Below this size the layout does not fit; a message says so instead.
@@ -143,6 +146,9 @@ pub struct View<'a> {
     /// asqr's name and version, such as `asqr 0.13.1`, which the empty
     /// queue's key bar and the help name.
     version: &'a str,
+    /// What may have been lost to tmux's `all` since the last focus gain
+    /// (ADR 110).
+    focus: FocusWatch,
 }
 
 impl<'a> View<'a> {
@@ -166,6 +172,7 @@ impl<'a> View<'a> {
             image_shown: false,
             no_color: false,
             version,
+            focus: FocusWatch::default(),
         }
     }
 
@@ -301,15 +308,50 @@ impl<'a> View<'a> {
             && self.tab.viewers.graphics().cells_are_skipped()
     }
 
-    /// asqr regained the focus. Where tmux dropped the Kitty transfers
-    /// while it was hidden, every image is read and sent again as it is
-    /// next shown, and the deletes since the last time are written again
-    /// (ADRs 24 and 42).
-    pub fn focus_gained(&mut self) {
-        if self.tab.viewers.graphics().resends_on_focus() {
-            self.tab.viewers.forget_images();
-            self.tab.viewers.kitty_book().focus_gained();
+    /// A frame and the deletes after it went out at `at`, and wrote
+    /// `wrote` of Kitty commands. Under tmux's `all`, `shown` tells whether
+    /// a client shows asqr's session; it is asked only for a frame written
+    /// while asqr has no focus (ADR 110).
+    pub fn frame_written(&mut self, wrote: Writes, at: Instant, shown: impl FnOnce() -> bool) {
+        if self.focus_rule() == FocusRule::AfterHiddenWrites {
+            self.focus.frame_written(wrote, at, shown);
         }
+    }
+
+    /// asqr lost the focus; the report arrived at `arrived`.
+    pub fn focus_lost(&mut self, arrived: Instant) {
+        if self.focus_rule() == FocusRule::AfterHiddenWrites {
+            self.focus.focus_lost(arrived);
+        }
+    }
+
+    /// asqr regained the focus; the report arrived at `arrived`. Where tmux
+    /// may have dropped Kitty transfers while asqr was out of view, every
+    /// image a frame showed is read and sent again as it is next shown, and
+    /// the deletes since the last gain are written again; where only
+    /// deletes may have been dropped, only those (ADRs 24, 42 and 110).
+    pub fn focus_gained(&mut self, arrived: Instant) {
+        let lost = match self.focus_rule() {
+            FocusRule::Never => return,
+            FocusRule::EveryGain => Writes {
+                sent: true,
+                deleted: true,
+            },
+            FocusRule::AfterHiddenWrites => self.focus.focus_gained(arrived),
+        };
+        if lost.sent {
+            self.tab.viewers.forget_images();
+        }
+        // Forgetting the images drops their ids, and the deletes that
+        // follow belong to the repeat too.
+        self.tab
+            .viewers
+            .kitty_book()
+            .focus_gained(lost.sent || lost.deleted);
+    }
+
+    fn focus_rule(&self) -> FocusRule {
+        self.tab.viewers.graphics().focus_rule()
     }
 
     /// asqr took the terminal back from the person's editor (ADR 74): the
@@ -671,14 +713,14 @@ fn status_line(app: &App, state: Option<&SessionState>, width: u16) -> Line<'sta
             format!("{} is invalid and was answered with an error", invalid.id),
         )
     });
-    // The switcher's question about a removal comes before any notice, as
+    // The switcher's question about a dismissal comes before any notice, as
     // the key bar answers it; the dialog of an invalid session stands over
     // the switcher and has the next key, so the question waits behind it.
     let question = app
         .switcher()
         .and_then(Switcher::confirming)
         .filter(|_| app.invalid_shown().is_none())
-        .map(|row| removal_question(&row.label));
+        .map(confirm_question);
     let notice = question
         .as_ref()
         .or(app.current_notice())
@@ -2586,6 +2628,7 @@ mod tests {
             agent_dir: None,
             waiting,
             watched,
+            empty: false,
         };
         crate::tui::QueueChoice {
             rows: vec![
@@ -2617,7 +2660,12 @@ mod tests {
         insta::assert_snapshot!("switcher_over_a_session", backend);
         assert_eq!(
             row(buf, 23).trim_end(),
-            " ↑/↓  move   enter  switch   esc/q  close"
+            " ↑/↓  move   enter  switch   backspace  hide   esc/q  close"
+        );
+        assert_eq!(
+            look_at(buf, "backspace"),
+            (Color::Reset, Modifier::DIM),
+            "the watched queue is refused, so the key shows dim"
         );
         assert!(
             buf[find(buf, "Release")].modifier.contains(Modifier::DIM),
@@ -2634,7 +2682,9 @@ mod tests {
         let buf = backend.buffer();
 
         insta::assert_snapshot!("switcher_over_the_empty_queue", backend);
-        assert!(row(buf, 23).starts_with(" ↑/↓  move   enter  switch   esc/q  close"));
+        assert!(
+            row(buf, 23).starts_with(" ↑/↓  move   enter  switch   backspace  hide   esc/q  close")
+        );
         assert!(row(buf, 23).ends_with("asqr 0.0.0"), "{backend}");
     }
 
@@ -2672,36 +2722,78 @@ mod tests {
     }
 
     #[test]
-    fn the_key_bar_names_backspace_on_a_queue_it_removes() {
+    fn the_key_bar_names_backspace_on_a_queue_it_hides() {
         let mut app = app(&[("release", RELEASE)]);
         app.open_queues(queues(in_tmux_asqr()));
         keys(&mut app, "k");
 
         let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
 
-        insta::assert_snapshot!("switcher_on_a_queue_it_removes", backend);
+        insta::assert_snapshot!("switcher_on_a_queue_it_hides", backend);
         assert_eq!(
             row(backend.buffer(), 23).trim_end(),
-            " ↑/↓  move   enter  switch   backspace  remove   esc/q  close"
+            " ↑/↓  move   enter  switch   backspace  hide   esc/q  close"
         );
     }
 
     #[test]
-    fn a_narrow_key_bar_leaves_out_backspace_first() {
+    fn a_narrow_switcher_bar_leaves_out_close_before_backspace() {
         let mut app = app(&[("release", RELEASE)]);
-        app.open_queues(queues(in_tmux_asqr()));
+        let mut choice = queues(in_tmux_asqr());
+        choice.rows[0].empty = true;
+        app.open_queues(choice);
         keys(&mut app, "k");
 
         let backend = screen_of_queue(&app, "asqr-todos", 60, 24);
 
         assert_eq!(
             row(backend.buffer(), 23).trim_end(),
-            " ↑/↓  move   enter  switch   esc/q  close"
+            " ↑/↓  move   enter  switch   backspace  delete"
         );
     }
 
     #[test]
-    fn the_removal_question_shows_in_the_status_line_and_its_keys_below() {
+    fn the_key_bar_names_backspace_delete_on_an_empty_queue() {
+        let mut app = app(&[("release", RELEASE)]);
+        let mut choice = queues(in_tmux_asqr());
+        choice.rows[0].empty = true;
+        app.open_queues(choice);
+        keys(&mut app, "k");
+
+        let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
+        let buf = backend.buffer();
+
+        assert_eq!(
+            row(buf, 23).trim_end(),
+            " ↑/↓  move   enter  switch   backspace  delete   esc/q  close"
+        );
+        assert_eq!(look_at(buf, "backspace"), (Color::Cyan, Modifier::BOLD));
+    }
+
+    #[test]
+    fn backspace_on_an_empty_queue_asks_to_delete_it() {
+        let mut app = app(&[("release", RELEASE)]);
+        let mut choice = queues(in_tmux_asqr());
+        choice.rows[0].empty = true;
+        app.open_queues(choice);
+        keys(&mut app, "k");
+        special(&mut app, KeyCode::Backspace);
+
+        let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
+        let buf = backend.buffer();
+
+        assert_eq!(
+            row(buf, 22).trim_end(),
+            "! delete queue asqr-todo? It holds nothing."
+        );
+        assert_eq!(
+            row(buf, 23).trim_end(),
+            " enter/y  delete   any other key  keep"
+        );
+    }
+
+    #[test]
+    fn the_hiding_question_shows_in_the_status_line_and_its_keys_below() {
         let mut app = app(&[("release", RELEASE)]);
         app.open_queues(queues(in_tmux_asqr()));
         keys(&mut app, "k");
@@ -2710,20 +2802,20 @@ mod tests {
         let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
         let buf = backend.buffer();
 
-        insta::assert_snapshot!("switcher_asks_before_it_removes", backend);
+        insta::assert_snapshot!("switcher_asks_before_it_hides", backend);
         assert_eq!(
             row(buf, 22).trim_end(),
-            "! remove queue asqr-todo from the lists? Its history stays."
+            "! hide queue asqr-todo? Its history stays."
         );
         assert_eq!(buf[(0, 22)].fg, Color::Yellow, "a warning");
         assert_eq!(
             row(buf, 23).trim_end(),
-            " enter/y  remove   any other key  keep"
+            " enter/y  hide   any other key  keep"
         );
     }
 
     #[test]
-    fn the_removal_question_wins_over_a_notice() {
+    fn the_hiding_question_wins_over_a_notice() {
         let mut app = app(&[("release", RELEASE)]);
         app.open_queues(queues(in_tmux_asqr()));
         keys(&mut app, "k");
@@ -2734,7 +2826,7 @@ mod tests {
 
         assert_eq!(
             row(backend.buffer(), 22).trim_end(),
-            "! remove queue asqr-todo from the lists? Its history stays."
+            "! hide queue asqr-todo? Its history stays."
         );
     }
 
@@ -2752,12 +2844,12 @@ mod tests {
         insta::assert_snapshot!("switcher_refuses_a_queue_where_sessions_wait", backend);
         assert_eq!(
             row(backend.buffer(), 22).trim_end(),
-            "! 3 sessions wait in asqr-todo; asqr queues remove --force asqr-todo removes it"
+            "! 3 sessions wait in asqr-todo; asqr queues hide --force asqr-todo hides it"
         );
     }
 
     #[test]
-    fn after_a_removal_the_switcher_shows_what_is_left() {
+    fn after_hiding_the_switcher_shows_what_is_left() {
         let mut app = app(&[("release", RELEASE)]);
         app.open_queues(queues(in_tmux_asqr()));
         keys(&mut app, "k");
@@ -2765,18 +2857,18 @@ mod tests {
         keys(&mut app, "y");
         let mut left = queues(in_tmux_asqr());
         left.rows.remove(0);
-        app.removed(
+        app.hidden(
             "asqr-todo",
-            &Ok(crate::queue::Removed::Now { rejected: vec![] }),
+            &Ok(crate::queue::Hidden::Now { rejected: vec![] }),
         );
         app.refresh_queues(left);
 
         let backend = screen_of_queue(&app, "asqr-todos", 80, 24);
 
-        insta::assert_snapshot!("switcher_after_a_removal", backend);
+        insta::assert_snapshot!("switcher_after_hiding", backend);
         assert_eq!(
             row(backend.buffer(), 22).trim_end(),
-            "✔ removed queue asqr-todo"
+            "✔ hid queue asqr-todo"
         );
     }
 
@@ -2793,9 +2885,9 @@ mod tests {
 
     #[test]
     fn messages_and_notices_show_in_the_status_line() {
-        // With `max` 2 and the default ticked, the third pick is refused.
-        let mut app = app(&[("release", &RELEASE.replace(r#""max": 3"#, r#""max": 2"#))]);
-        keys(&mut app, "l23");
+        // `o` on a question without context is refused with a message.
+        let mut app = app(&[("release", RELEASE)]);
+        keys(&mut app, "lo");
         insta::assert_snapshot!("message", screen(&app, 80, 24));
 
         app.notice(
@@ -2803,6 +2895,43 @@ mod tests {
             "batch-01 collided with an unread result and was archived",
         );
         insta::assert_snapshot!("notice", screen(&app, 80, 24));
+    }
+
+    #[test]
+    fn a_multi_counts_its_picks_beside_the_hint_and_takes_one_past_max() {
+        // The channels question has one default ticked; with `max` 2 a
+        // third pick goes through and the count turns yellow.
+        let mut app = app(&[("release", &RELEASE.replace(r#""max": 3"#, r#""max": 2"#))]);
+        let hint_row = |backend: &TestBackend| {
+            test_support::rows(backend.buffer())
+                .into_iter()
+                .find(|line| line.contains("pick up to"))
+                .map(|line| line.trim_end().to_owned())
+        };
+        keys(&mut app, "l");
+        let backend = screen(&app, 80, 24);
+        assert_eq!(
+            hint_row(&backend).as_deref(),
+            Some(" pick up to 2 items · 1 picked"),
+            "{backend}"
+        );
+        assert_eq!(
+            style_at(backend.buffer(), "1 picked").fg,
+            Some(Color::Green)
+        );
+
+        keys(&mut app, "23");
+        let backend = screen(&app, 80, 24);
+        assert_eq!(
+            hint_row(&backend).as_deref(),
+            Some(" pick up to 2 items · 3 picked"),
+            "{backend}"
+        );
+        assert_eq!(
+            style_at(backend.buffer(), "3 picked").fg,
+            Some(Color::Yellow)
+        );
+        assert_eq!(app.active().and_then(SessionState::message), None);
     }
 
     #[test]
@@ -2924,13 +3053,13 @@ mod tests {
 
     #[test]
     fn a_notice_shows_over_the_session_message_and_the_key_bar_stays() {
-        // With `max` 2 and the default ticked, the third pick is refused.
-        let mut app = app(&[("release", &RELEASE.replace(r#""max": 3"#, r#""max": 2"#))]);
-        keys(&mut app, "l23");
+        // `o` on a question without context is refused with a message.
+        let mut app = app(&[("release", RELEASE)]);
+        keys(&mut app, "lo");
         let message = app
             .active()
             .and_then(SessionState::message)
-            .expect("the third pick is refused")
+            .expect("o is refused")
             .text
             .clone();
         let key_bar =
@@ -2960,15 +3089,15 @@ mod tests {
     #[test]
     fn the_status_line_prefers_the_notice_to_the_session_message() {
         let text = |line: Line| line.to_string();
-        let mut app = app(&[("release", &RELEASE.replace(r#""max": 3"#, r#""max": 2"#))]);
+        let mut app = app(&[("release", RELEASE)]);
         let state = app.active().cloned();
         assert_eq!(text(status_line(&app, None, 80)), "");
         assert_eq!(text(status_line(&app, state.as_ref(), 80)), "");
 
-        keys(&mut app, "l23");
+        keys(&mut app, "lo");
         let state = app.active().cloned();
         let line = status_line(&app, state.as_ref(), 80);
-        assert_eq!(text(line.clone()), "! at most 2 options");
+        assert_eq!(text(line.clone()), "! nothing to open here");
         assert_eq!(line.style.fg, Some(Color::Yellow));
         assert_eq!(
             text(status_line(&app, None, 80)),
@@ -3053,11 +3182,11 @@ mod tests {
         assert_eq!(status_line(&app, None, 80).to_string(), "✔ sent \"batch\"");
     }
 
-    /// The release session after a third pick its `max` of 2 refuses,
-    /// which leaves a warning message.
+    /// The release session after `o` on a question without context, which
+    /// leaves a warning message.
     fn app_with_message() -> App {
-        let mut app = app(&[("release", &RELEASE.replace(r#""max": 3"#, r#""max": 2"#))]);
-        keys(&mut app, "l23");
+        let mut app = app(&[("release", RELEASE)]);
+        keys(&mut app, "lo");
         app
     }
 
@@ -3834,7 +3963,7 @@ mod tests {
         );
         let shown = shown_kitty_images(&app, &mut view);
 
-        view.focus_gained();
+        view.focus_gained(Instant::now());
         measured_in(&app, &mut view, 140, 24);
 
         assert_eq!(deleted(&view), shown);

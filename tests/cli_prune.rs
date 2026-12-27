@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! `asqr prune` (spec section 5.9).
+//! `asqr history prune` and `asqr history delete` (spec section 5.9).
 
 mod common;
 
@@ -76,7 +76,7 @@ fn without_yes_prune_lists_what_it_would_remove_and_removes_nothing() {
     let zip = bundle(&location, 800);
 
     let output = sandbox
-        .asqr_in_queue(&["prune", "--older-than", "90d"])
+        .asqr_in_queue(&["history", "prune", "--older-than", "90d"])
         .output()
         .expect("runs");
 
@@ -103,7 +103,7 @@ fn with_yes_prune_removes_and_prints_what_it_removed() {
     let young = loose(&location, "young", 2);
 
     let output = sandbox
-        .asqr_in_queue(&["prune", "--older-than", "90d", "--yes"])
+        .asqr_in_queue(&["history", "prune", "--older-than", "90d", "--yes"])
         .output()
         .expect("runs");
 
@@ -125,7 +125,7 @@ fn a_dry_run_with_nothing_to_remove_says_so() {
     loose(&location, "young", 2);
 
     let output = sandbox
-        .asqr_in_queue(&["prune", "--older-than", "30d"])
+        .asqr_in_queue(&["history", "prune", "--older-than", "30d"])
         .output()
         .expect("runs");
 
@@ -140,7 +140,7 @@ fn removing_nothing_prints_nothing() {
     loose(&location, "young", 2);
 
     let output = sandbox
-        .asqr_in_queue(&["prune", "--older-than", "30d", "--yes"])
+        .asqr_in_queue(&["history", "prune", "--older-than", "30d", "--yes"])
         .output()
         .expect("runs");
 
@@ -155,7 +155,7 @@ fn the_outbox_is_never_pruned() {
     std::fs::write(location.outbox().join("old.json"), "{}").expect("written");
 
     sandbox
-        .asqr_in_queue(&["prune", "--older-than", "30d", "--yes"])
+        .asqr_in_queue(&["history", "prune", "--older-than", "30d", "--yes"])
         .assert()
         .success();
 
@@ -163,32 +163,10 @@ fn the_outbox_is_never_pruned() {
 }
 
 #[test]
-fn results_is_a_usage_error_naming_the_new_form() {
-    // The message comes whatever else is on the line, `--results` alone
-    // included, where clap would otherwise ask for `--older-than`.
-    for args in [
-        &["prune", "--results"][..],
-        &["prune", "--results", "--yes"],
-        &["prune", "--older-than", "30d", "--results"],
-        &["prune", "--session", "H3WQ8N5X", "--results"],
-    ] {
-        let output = Sandbox::new().asqr_in_queue(args).output().expect("runs");
-
-        assert_eq!(output.status.code(), Some(2), "{args:?}");
-        assert!(
-            stderr(&output).contains("--results is gone")
-                && stderr(&output).contains("asqr prune --older-than"),
-            "{args:?}: {}",
-            stderr(&output)
-        );
-    }
-}
-
-#[test]
 fn the_units_seconds_minutes_and_hours_are_usage_errors() {
     for age in ["30s", "90m", "12h"] {
         let output = Sandbox::new()
-            .asqr_in_queue(&["prune", "--older-than", age])
+            .asqr_in_queue(&["history", "prune", "--older-than", age])
             .output()
             .expect("runs");
 
@@ -204,7 +182,7 @@ fn the_units_seconds_minutes_and_hours_are_usage_errors() {
 #[test]
 fn an_age_below_30_days_is_a_usage_error() {
     let output = Sandbox::new()
-        .asqr_in_queue(&["prune", "--older-than", "29d"])
+        .asqr_in_queue(&["history", "prune", "--older-than", "29d"])
         .output()
         .expect("runs");
 
@@ -219,7 +197,7 @@ fn an_age_below_30_days_is_a_usage_error() {
 #[test]
 fn a_malformed_age_is_a_usage_error() {
     let output = Sandbox::new()
-        .asqr_in_queue(&["prune", "--older-than", "soon"])
+        .asqr_in_queue(&["history", "prune", "--older-than", "soon"])
         .output()
         .expect("runs");
 
@@ -248,139 +226,11 @@ fn fails_when_the_archive_cannot_be_read() {
     std::fs::write(&archive, "not a directory").expect("written");
 
     let output = sandbox
-        .asqr_in_queue(&["prune", "--older-than", "30d"])
+        .asqr_in_queue(&["history", "prune", "--older-than", "30d"])
         .output()
         .expect("runs");
 
     assert_eq!(output.status.code(), Some(1));
-}
-
-/// A named queue that holds nothing, made by a mistyped name; its path.
-fn stray_queue(sandbox: &Sandbox) -> String {
-    let output = sandbox
-        .asqr()
-        .args(["--queue", "asqr-todo", "status"])
-        .output()
-        .expect("runs");
-    assert!(output.status.success());
-    let paths = sandbox
-        .asqr()
-        .args(["--queue", "asqr-todo", "paths", "--json"])
-        .output()
-        .expect("runs");
-    let paths: serde_json::Value = serde_json::from_str(&stdout(&paths)).expect("JSON");
-    let stray = paths["queue"].as_str().expect("a queue").to_owned();
-    std::fs::create_dir_all(std::path::Path::new(&stray).join("inbox")).expect("made");
-    stray
-}
-
-#[test]
-fn a_dry_run_lists_a_named_queue_that_holds_nothing_and_keeps_it() {
-    let sandbox = Sandbox::new();
-    let stray = stray_queue(&sandbox);
-
-    let output = sandbox
-        .asqr()
-        .args(["prune", "--older-than", "30d"])
-        .output()
-        .expect("runs");
-
-    assert!(output.status.success());
-    assert!(
-        stdout(&output).starts_with(&format!("would remove {stray}\n")),
-        "{}",
-        stdout(&output)
-    );
-    assert!(std::path::Path::new(&stray).exists());
-}
-
-#[test]
-fn removes_a_named_queue_that_holds_nothing_and_prints_it() {
-    let sandbox = Sandbox::new();
-    let stray = stray_queue(&sandbox);
-
-    let output = sandbox
-        .asqr()
-        .args(["prune", "--older-than", "30d", "--yes"])
-        .output()
-        .expect("runs");
-
-    assert!(output.status.success());
-    assert_eq!(stdout(&output), format!("removed {stray}\n"));
-    assert!(!std::path::Path::new(&stray).exists());
-}
-
-#[test]
-fn queues_that_cannot_be_listed_fail_the_prune() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let sandbox = Sandbox::new();
-    let paths = sandbox
-        .asqr()
-        .args(["--queue", "work", "paths", "--json"])
-        .output()
-        .expect("runs");
-    let paths: serde_json::Value = serde_json::from_str(&stdout(&paths)).expect("JSON");
-    let queue = std::path::PathBuf::from(paths["queue"].as_str().expect("a queue"));
-    std::fs::create_dir_all(&queue).expect("made");
-    let queues = queue.parent().expect("the queues directory").to_path_buf();
-    std::fs::set_permissions(&queues, std::fs::Permissions::from_mode(0o000))
-        .expect("permissions change");
-
-    let output = sandbox
-        .asqr_in_queue(&["prune", "--older-than", "30d"])
-        .output()
-        .expect("runs");
-    std::fs::set_permissions(&queues, std::fs::Permissions::from_mode(0o755))
-        .expect("permissions back");
-
-    assert_eq!(output.status.code(), Some(1));
-    assert!(
-        String::from_utf8_lossy(&output.stderr).starts_with("error: cannot prune the queue: "),
-        "{output:?}"
-    );
-}
-
-#[test]
-fn a_dry_run_lists_the_queue_that_the_removal_would_leave_empty() {
-    let sandbox = Sandbox::new();
-    let output = sandbox
-        .asqr()
-        .args(["--queue", "work", "paths", "--json"])
-        .output()
-        .expect("runs");
-    let paths: serde_json::Value = serde_json::from_str(&stdout(&output)).expect("JSON");
-    let work = QueueLocation::at(paths["queue"].as_str().expect("a queue"));
-    work.create_layout().expect("layout");
-    let old = loose(&work, "old", 400);
-
-    let dry = sandbox
-        .asqr()
-        .args(["--queue", "work", "prune", "--older-than", "90d"])
-        .output()
-        .expect("runs");
-    let real = sandbox
-        .asqr()
-        .args(["--queue", "work", "prune", "--older-than", "90d", "--yes"])
-        .output()
-        .expect("runs");
-
-    let would: Vec<String> = stdout(&dry)
-        .lines()
-        .filter_map(|line| line.strip_prefix("would remove "))
-        .map(str::to_owned)
-        .collect();
-    let did: Vec<String> = stdout(&real)
-        .lines()
-        .filter_map(|line| line.strip_prefix("removed "))
-        .map(str::to_owned)
-        .collect();
-    assert_eq!(would, did, "the dry run lists what --yes removes");
-    assert!(would.contains(&old.display().to_string()));
-    assert!(
-        would.contains(&work.dir().display().to_string()),
-        "{would:?}"
-    );
 }
 
 // =========================================================
@@ -429,21 +279,22 @@ fn bundle_distinct(location: &QueueLocation, days: u64) -> (PathBuf, String) {
     .expect("bundled");
     (bundle_path(location, Month::of(ulid)), reference_of(ulid))
 }
-fn prune_session(sandbox: &Sandbox, args: &[&str]) -> std::process::Output {
+/// `asqr history delete <args>` in the queue of `sandbox`.
+fn delete_session(sandbox: &Sandbox, args: &[&str]) -> std::process::Output {
     sandbox
-        .asqr_in_queue(&["prune"])
+        .asqr_in_queue(&["history", "delete"])
         .args(args)
         .output()
         .expect("runs")
 }
 
 #[test]
-fn prune_session_lists_what_it_would_remove_and_removes_nothing_without_yes() {
+fn delete_session_lists_what_it_would_remove_and_removes_nothing_without_yes() {
     let sandbox = Sandbox::new();
     let location = queue(&sandbox);
     let (path, reference) = loose_distinct(&location, "old", 3);
 
-    let output = prune_session(&sandbox, &["--session", &reference]);
+    let output = delete_session(&sandbox, &[&reference]);
 
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(
@@ -457,13 +308,13 @@ fn prune_session_lists_what_it_would_remove_and_removes_nothing_without_yes() {
 }
 
 #[test]
-fn prune_session_with_yes_removes_the_session_and_leaves_the_rest() {
+fn delete_session_with_yes_removes_the_session_and_leaves_the_rest() {
     let sandbox = Sandbox::new();
     let location = queue(&sandbox);
     let (doomed, reference) = loose_distinct(&location, "old", 3);
     let (other, _) = loose_distinct(&location, "other", 5);
 
-    let output = prune_session(&sandbox, &["--session", &reference.to_lowercase(), "--yes"]);
+    let output = delete_session(&sandbox, &[&reference.to_lowercase(), "--yes"]);
 
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(stdout(&output), format!("removed {}\n", doomed.display()));
@@ -471,12 +322,12 @@ fn prune_session_with_yes_removes_the_session_and_leaves_the_rest() {
 }
 
 #[test]
-fn prune_session_rewrites_the_bundle_of_a_bundled_session() {
+fn delete_session_rewrites_the_bundle_of_a_bundled_session() {
     let sandbox = Sandbox::new();
     let location = queue(&sandbox);
     let (path, reference) = bundle_distinct(&location, 60);
 
-    let output = prune_session(&sandbox, &["--session", &reference, "--yes"]);
+    let output = delete_session(&sandbox, &[&reference, "--yes"]);
 
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
@@ -493,11 +344,11 @@ fn prune_session_rewrites_the_bundle_of_a_bundled_session() {
 }
 
 #[test]
-fn prune_session_with_a_reference_that_ends_nothing_says_so() {
+fn delete_session_with_a_reference_that_ends_nothing_says_so() {
     let sandbox = Sandbox::new();
     queue(&sandbox);
 
-    let output = prune_session(&sandbox, &["--session", "ZZZZZZ", "--yes"]);
+    let output = delete_session(&sandbox, &["ZZZZZZ", "--yes"]);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
@@ -508,7 +359,7 @@ fn prune_session_with_a_reference_that_ends_nothing_says_so() {
 }
 
 #[test]
-fn prune_session_with_a_reference_that_ends_two_removes_nothing() {
+fn delete_session_with_a_reference_that_ends_two_removes_nothing() {
     let sandbox = Sandbox::new();
     let location = queue(&sandbox);
     // Two sessions in one queue with the same last 30 bits.
@@ -526,7 +377,7 @@ fn prune_session_with_a_reference_that_ends_two_removes_nothing() {
         .collect();
     let shared = reference_of(first)[2..].to_owned();
 
-    let output = prune_session(&sandbox, &["--session", &shared, "--yes"]);
+    let output = delete_session(&sandbox, &[&shared, "--yes"]);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
@@ -538,33 +389,113 @@ fn prune_session_with_a_reference_that_ends_two_removes_nothing() {
 }
 
 #[test]
-fn prune_takes_an_age_or_a_session_and_not_both_or_neither() {
+fn history_prune_and_history_delete_each_need_their_argument() {
     let sandbox = Sandbox::new();
 
-    let both = prune_session(&sandbox, &["--session", "ABCDEF", "--older-than", "90d"]);
-    let neither = prune_session(&sandbox, &[]);
+    let no_age = sandbox
+        .asqr_in_queue(&["history", "prune"])
+        .output()
+        .expect("runs");
+    let no_reference = delete_session(&sandbox, &[]);
 
-    assert_eq!(both.status.code(), Some(2));
-    assert_eq!(neither.status.code(), Some(2));
+    assert_eq!(no_age.status.code(), Some(2));
     assert!(
-        stderr(&neither).contains("--older-than"),
+        stderr(&no_age).contains("--older-than"),
         "{}",
-        stderr(&neither)
+        stderr(&no_age)
+    );
+    assert_eq!(no_reference.status.code(), Some(2));
+    assert!(
+        stderr(&no_reference).contains("<REF>"),
+        "{}",
+        stderr(&no_reference)
     );
 }
 
+/// An empty named queue `scratch` and a queue `work` with a month that is
+/// old, both under the sandbox's data directory.
 #[test]
-fn prune_session_in_a_busy_queue_is_an_error_and_removes_nothing() {
+fn history_prune_keeps_a_queue_that_holds_nothing() {
+    let sandbox = Sandbox::new();
+    let scratch = QueueLocation::named(&sandbox.data_dir(), "scratch");
+    scratch.create_layout().expect("layout");
+    let work = QueueLocation::named(&sandbox.data_dir(), "work");
+    work.create_layout().expect("layout");
+    let old = loose(&work, "old", 400);
+
+    let output = sandbox
+        .asqr()
+        .args([
+            "--queue",
+            "work",
+            "history",
+            "prune",
+            "--older-than",
+            "90d",
+            "--yes",
+        ])
+        .output()
+        .expect("runs");
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(!old.exists(), "the old month goes");
+    assert!(
+        scratch.dir().is_dir(),
+        "an empty queue is no business of prune"
+    );
+}
+
+/// The old cleanup commands are unknown to asqr, as any other command.
+#[test]
+fn the_old_cleanup_forms_are_unknown() {
+    let sandbox = Sandbox::new();
+    queue(&sandbox);
+
+    for args in [
+        vec!["compact"],
+        vec!["prune", "--older-than", "90d"],
+        vec!["prune", "--session", "abcdef"],
+        vec!["history", "prune", "--session", "abcdef"],
+    ] {
+        let output = sandbox.asqr_in_queue(&args).output().expect("runs");
+
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
+    }
+}
+
+#[test]
+fn history_flags_before_a_subcommand_are_a_usage_error() {
+    let sandbox = Sandbox::new();
+    queue(&sandbox);
+
+    for args in [
+        vec!["history", "--json", "compact"],
+        vec!["history", "--all", "prune", "--older-than", "30d"],
+        vec!["history", "--limit", "3", "delete", "abcdef"],
+    ] {
+        let output = sandbox.asqr_in_queue(&args).output().expect("runs");
+
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
+        assert_eq!(
+            stderr(&output),
+            "error: --json, --all, --limit and --since only apply to listing the history\n",
+            "{args:?}"
+        );
+    }
+}
+
+#[test]
+fn delete_session_in_a_busy_queue_is_an_error_and_removes_nothing() {
     let sandbox = Sandbox::new();
     let location = queue(&sandbox);
     let (path, reference) = loose_distinct(&location, "old", 3);
     let _held = asqr::queue::lock_drafts(&location, 1).expect("locks");
 
-    let output = prune_session(&sandbox, &["--session", &reference, "--yes"]);
+    let output = delete_session(&sandbox, &[&reference, "--yes"]);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        stderr(&output).starts_with("error: cannot prune the session: "),
+        stderr(&output).starts_with("error: cannot delete the session: "),
         "{}",
         stderr(&output)
     );
@@ -572,18 +503,18 @@ fn prune_session_in_a_busy_queue_is_an_error_and_removes_nothing() {
 }
 
 #[test]
-fn prune_session_refuses_while_a_bundle_cannot_be_read_and_names_it() {
+fn delete_session_refuses_while_a_bundle_cannot_be_read_and_names_it() {
     let sandbox = Sandbox::new();
     let location = queue(&sandbox);
     let (path, reference) = loose_distinct(&location, "old", 3);
     std::fs::write(location.archive().join("2019-01.zip"), "no zip").expect("written");
 
-    let output = prune_session(&sandbox, &["--session", &reference, "--yes"]);
+    let output = delete_session(&sandbox, &[&reference, "--yes"]);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(
         stderr(&output)
-            .starts_with("error: cannot prune the session while a bundle cannot be read: "),
+            .starts_with("error: cannot delete the session while a bundle cannot be read: "),
         "{}",
         stderr(&output)
     );
@@ -596,13 +527,13 @@ fn prune_session_refuses_while_a_bundle_cannot_be_read_and_names_it() {
 }
 
 #[test]
-fn the_prune_session_dry_run_refuses_while_a_bundle_cannot_be_read_too() {
+fn the_delete_session_dry_run_refuses_while_a_bundle_cannot_be_read_too() {
     let sandbox = Sandbox::new();
     let location = queue(&sandbox);
     let (_, reference) = loose_distinct(&location, "old", 3);
     std::fs::write(location.archive().join("2019-01.zip"), "no zip").expect("written");
 
-    let output = prune_session(&sandbox, &["--session", &reference]);
+    let output = delete_session(&sandbox, &[&reference]);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(

@@ -134,10 +134,11 @@ rotation compresses the old logs.
 Finished sessions and results older than 30 days are compressed into one
 zip per queue and month, such as `archive/2026-10.zip`, by the asqr that
 starts watching the queue, and compaction removes the loose copies the zip
-holds. `asqr compact` does it by hand. Only `asqr prune` deletes sessions
-and results: `asqr prune --older-than 90d` lists what lies in months older
-than that, and the named queues that hold nothing, and removes them only
-with `--yes`.
+holds and the kept copies of files no finished session shows any more.
+`asqr history compact` does it by hand. `asqr history prune --older-than
+90d` lists what lies in months older than that and deletes it only with
+`--yes`; `asqr history delete <ref>` does the same for one finished
+session.
 
 Inside tmux, asqr and the agents in the same tmux session use one queue
 without any setup: the one asqr pinned in the session, at first the one
@@ -145,19 +146,27 @@ named after the session, so several tmux sessions keep their questions
 apart. `asqr --queue <name>` in a session pins another queue there.
 `asqr queues` lists the queues in use with their waiting and answered
 sessions and the asqr watching each, with that asqr's tmux session.
-`asqr queues remove <name>` takes a queue out of that list and keeps its
+`asqr queues hide <name>` takes a queue out of that list and keeps its
 history; the next session asked into it brings it back, and `asqr queues
---removed` lists the removed ones. `asqr history` lists the
+--hidden` lists the hidden ones. `asqr queues delete <name>`
+lists what a queue holds and, with `--yes`, deletes it with all its
+history; `asqr queues delete --empty` does it for every queue that holds
+nothing. `asqr
+history` lists the
 finished sessions of a queue, newest first, each with a reference;
-`--all` lists every queue under the data directory. `asqr replay <ref>`
+`--all` lists every queue under the data directory, and next to `--queue`
+or `--dir` every finished session of that queue. `asqr replay <ref>`
 opens one of them read-only, with the files it showed. `asqr replay <ref>
 --json` prints a finished session with its result and the state of each
 file it showed, and `--extract <dir>` writes them as plain files, images
 included. In asqr, `w`
-switches to another queue without a restart, `backspace` there takes the
-queue under the cursor out of the list after asking, and the status line
-counts the sessions waiting in queues no asqr watches. Outside tmux, `asqr`
-with several queues and none chosen asks which one to watch first.
+switches to another queue without a restart, `backspace` there deletes
+the queue under the cursor where it holds nothing and otherwise hides
+it, after asking, and the status line counts the sessions
+waiting in queues no asqr watches. asqr also deletes the named queue it
+watches, other than the default queue, when it quits and the queue holds
+nothing. Outside tmux, `asqr` with several queues and none chosen asks
+which one to watch first.
 
 ## For agents
 
@@ -187,17 +196,23 @@ you whether to update the copy.
 ## Inside tmux
 
 Inline images and desktop notifications only reach the terminal around
-tmux when tmux passes escape sequences through:
+tmux when tmux passes escape sequences through, and images that arrive
+while you look elsewhere need focus reports:
 
     set -g allow-passthrough all
+    set -g focus-events on
 
-Without it, asqr shows images as coarse blocks and rings the bell
-instead of sending a notification. With `on` instead of `all`, tmux
-drops what asqr sends while its window is in the background, and an
-image that arrives then stays empty until asqr gets the focus again,
-which it only learns from tmux with `set -g focus-events on`. In kitty
-and Ghostty, with tmux 3.4 or later, asqr sets `all` for its own pane
-while it runs and puts the pane's setting back when it quits.
+Without passthrough, asqr shows images as coarse blocks and rings the
+bell instead of sending a notification. Even with `all`, tmux drops what
+asqr sends while your client shows another tmux session or is detached;
+asqr sends such an image again when it gets the focus back, which it
+only learns from tmux with `focus-events on`, and asqr warns at start
+when it is off. tmux applies a change of `focus-events` to an attached
+client only after you detach and attach again. With `on` instead of `all`, tmux also drops what asqr sends while
+its window is in the background, and asqr sends the image again on every
+focus gain. In kitty and Ghostty, with tmux 3.4 or later, asqr sets
+`all` for its own pane while it runs and puts the pane's setting back
+when it quits.
 
 ## Known limitations
 

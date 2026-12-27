@@ -27,8 +27,8 @@
 //!
 //! A bundle is never appended to in place. [`prepare_bundle`] writes a new
 //! file beside the old one without any lock, [`PreparedBundle::still_current`]
-//! and [`PreparedBundle::commit`] run under the drafts lock, so a `prune`
-//! that deleted the bundle in between is noticed and the bundle does not
+//! and [`PreparedBundle::commit`] run under the drafts lock, so a `history
+//! prune` that deleted the bundle in between is noticed and the bundle does not
 //! come back. A temp file `.asqr-*.tmp` older than 24 hours is stale; only
 //! the compaction deletes those, as the temp file of a writer in progress
 //! is seconds old.
@@ -108,12 +108,13 @@ impl Month {
             i8::try_from(self.month).expect("a month number is 1 to 12"),
             1,
         );
-        SystemTime::from(
+        SystemTime::try_from(
             first
-                .to_zoned(TimeZone::UTC)
+                .to_zoned_datetime(TimeZone::UTC)
                 .expect("the first of a month exists in UTC")
                 .timestamp(),
         )
+        .expect("the years of ULIDs fit the system's time")
     }
 
     /// The first instant of the next month: everything of this month lies
@@ -161,12 +162,12 @@ impl FromStr for Month {
     }
 }
 
-fn zoned_utc(time: SystemTime) -> jiff::Zoned {
+fn zoned_utc(time: SystemTime) -> jiff::ZonedDateTime {
     // ULIDs and files date from after the epoch, so a time dates cannot
     // hold lies too far ahead.
     jiff::Timestamp::try_from(time)
         .unwrap_or(jiff::Timestamp::MAX)
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
 }
 
 fn unix_seconds(time: SystemTime) -> u64 {
@@ -241,7 +242,8 @@ pub fn finished_at(bytes: &[u8], modified: SystemTime) -> SystemTime {
     serde_json::from_slice::<crate::format::SessionResult>(bytes)
         .ok()
         .and_then(|result| result.submitted_at?.parse::<jiff::Timestamp>().ok())
-        .map_or(modified, SystemTime::from)
+        .and_then(|time| SystemTime::try_from(time).ok())
+        .unwrap_or(modified)
 }
 
 /// The entry name of the result `bytes` of session `id`, which was
@@ -421,6 +423,13 @@ impl BundleReader {
     /// checksum while it is read.
     pub fn read(&mut self, name: &str) -> Result<Vec<u8>, BundleError> {
         read_entry_of(&mut self.archive, &self.path, name)
+    }
+
+    /// The entries of the opened bundle, in the order the zip lists them.
+    /// They come from the same open file as [`BundleReader::read`], so a
+    /// bundle renamed over meanwhile cannot mix two versions.
+    pub fn entries(&mut self) -> Result<Vec<BundleEntry>, BundleError> {
+        entries_of(&mut self.archive, &self.path)
     }
 }
 
@@ -741,9 +750,9 @@ impl PreparedBundle {
         &self.outcomes
     }
 
-    /// Whether the bundle file is still the one the new bundle was built
-    /// from: the same length and modification time, or still absent. The
-    /// caller holds the drafts lock, as a `prune` deletes bundles under it.
+    /// Whether the bundle file is still the one the new bundle was built from:
+    /// the same length and modification time, or still absent. The caller holds
+    /// the drafts lock, as `history prune` deletes bundles under it.
     pub fn still_current(&self) -> io::Result<bool> {
         Ok(stamp(&self.target)? == self.seen)
     }

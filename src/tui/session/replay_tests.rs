@@ -55,6 +55,24 @@ fn replay() -> SessionState {
     )
 }
 
+#[test]
+fn a_replay_starts_each_question_on_the_persons_answer() {
+    let answers = vec![Answer {
+        selected: vec!["y".to_owned()],
+        ..Answer::new("multi")
+    }];
+    let draft = SessionResult::draft("batch", "multi", answers);
+    let mut state = SessionState::replay(
+        "batch",
+        serde_json::from_str(SESSION).expect("parses"),
+        Some(&draft),
+    );
+    assert_eq!((state.tab(), state.row()), (1, 1));
+
+    state.handle(typed('h'));
+    assert_eq!((state.tab(), state.row()), (0, 1), "the untouched default");
+}
+
 /// The effects of `keys`, pressed in order on the tab `tab`.
 fn pressed(state: &mut SessionState, keys: &[KeyEvent]) -> Vec<Effect> {
     keys.iter().map(|key| state.handle(*key)).collect()

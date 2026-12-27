@@ -20,6 +20,8 @@ Amends [97. Delete only through prune --older-than with long units, after a dry 
 a queue whose archive holds only an empty `files/` directory counts as
 empty
 
+Amended by [115. Remove loose kept files no session needs in one sweep](0115-remove-loose-kept-files-no-session-needs-in-one-sweep.md)
+
 ## Context
 
 - A session shows files by path: images, Markdown, code, ANSI text and

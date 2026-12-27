@@ -67,16 +67,16 @@ pub enum Kept {
 /// drafts lock is taken, so a test can change the queue at that moment.
 ///
 /// The copies are written as temp files first. Under the drafts lock, which
-/// the prune and the compaction also take, the archived file must still
-/// hold exactly the bytes it was archived with; then the copies take their
-/// names and the recording replaces the archived file by one rename.
+/// `history prune`, `history delete` and the compaction also take, the archived
+/// file must still hold exactly the bytes it was archived with; then the copies
+/// take their names and the recording replaces the archived file by one rename.
 ///
 /// The session itself is never at risk: until the rename it stays plain.
 /// A failing step removes the copies this job placed. A process that exits
 /// between placing the copies and the rename cannot, and leaves them under
-/// their names without a recording that refers to them. Those orphans stay
-/// until `prune` ages them out. The placing comes first so that a recording
-/// never refers to a copy that is not there yet.
+/// their names without a recording that refers to them. The compaction
+/// removes those orphans once they are a day old. The placing comes first
+/// so that a recording never refers to a copy that is not there yet.
 pub fn keep(job: KeepJob, between: &dyn Fn()) -> io::Result<Kept> {
     keep_with(job, between, &write_atomically)
 }
@@ -129,8 +129,9 @@ fn keep_with(
     }
     // The copies this job puts under a name that was free are removed again
     // if a later step fails, still under the lock: a loose kept file that no
-    // recording refers to would be an orphan until a prune ages it out. A
-    // name that was taken before is another session's and stays.
+    // recording refers to would be an orphan until a compaction removes it a
+    // day later. A name that was taken before is another session's and
+    // stays.
     let mut created: Vec<PathBuf> = Vec::new();
     let placed = (|| {
         for (name, copy) in staged {
@@ -173,7 +174,7 @@ pub fn snapshot_seen(
 }
 
 /// [`record_fingerprints`] for the session a command archived, if it did:
-/// a withdrawal, `ask --replaces`, or the removal of a queue with `--force`.
+/// a withdrawal, `ask --replaces`, or the hiding of a queue with `--force`.
 /// Only the asqr that shows a queue keeps copies. A failure is logged and
 /// goes no further: the command is done and the plain archived session is
 /// complete.

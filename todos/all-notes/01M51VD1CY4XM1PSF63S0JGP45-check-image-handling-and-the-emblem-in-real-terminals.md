@@ -2,7 +2,6 @@
 title: "Check image handling and the emblem in real terminals"
 kind: chore
 component: tui
-status: blocked
 origin: implementation
 tags: [ux, field-test]
 ---
@@ -47,7 +46,7 @@ graphics protocol detected" with its reason, "discarded late
 answers", "allow-passthrough all").
 
 Terminals: Ghostty, kitty, WezTerm (also over ssh), iTerm2 (3.6.7 or
-later for native sextants, 3.5 or later for Kitty), foot or
+later for native sextants), foot or
 `xterm -ti vt340`, Konsole, VS Code, Windows Terminal, Terminal.app (the
 quadrant fallback), and `NO_COLOR` with Kitty. Each without tmux and in
 tmux 3.4 or later (pane `on` and `all`), plus tmux with two clients
@@ -65,6 +64,13 @@ attached, and a tmux before 3.4 if one is at hand.
   (`tmux show-options -p allow-passthrough`).
 - An image that arrives in a background window shows on switching to
   it, also without `focus-events`.
+- With `focus-events on` and `all`, an image that arrives while the
+  client shows another tmux session, or while no client is attached,
+  shows on switching back or attaching (ADR 110). Repro:
+  `examples/sessions/image-after-session-switch.json`, asked from
+  another session; with the client on another window of asqr's session
+  instead, the image is not sent again on return (one
+  "frame sent a Kitty image" line in the log under `ASQR_LOG=debug`).
 - Resizing the pane in Ghostty does not blank the image; the old id's
   delete is written.
 - The help, the intro and the session list over a Kitty image in the
@@ -79,19 +85,21 @@ attached, and a tmux before 3.4 if one is at hand.
   memory stays flat when sessions with images are opened and closed
   repeatedly).
 - WezTerm gets the iTerm2 protocol, Konsole blocks.
-
-The same list is in the logbook
-`~/playground/2026_10_15_asqr-maskottchen/99-manuelle-pruefung.md`.
+- iTerm2 gets the iTerm2 protocol (spec section 8.8). ratatui-image
+  12.0.0 probably picks Kitty there: iTerm2 answers the Kitty query but
+  has no unicode placeholders, and 12.0.0 rules Kitty out only for
+  WezTerm and Konsole (read in its `src/picker.rs`, 2026-12-27, not
+  reproduced; fixed upstream in 13.0.0-rc.2).
+- On a Retina display, images in iTerm2 may come out at half their size
+  under the iTerm2 protocol
+  (https://github.com/ratatui/ratatui-image/issues/231, fixed upstream
+  in 13.0.0-rc.0).
 
 ## Decision (Jakob, 2026-10-31, in the chat)
 
-The checks wait for the final ratatui-image 12.0.0, as this todo says;
-asqr pins 12.0.0-rc.3. Rejected: running them on rc.3 now and repeating
-only the query rows later. Until then the overlay dimming (ADR 84) and
-the replay (ADR 101) stay unchecked in real terminals. The other
-questions prepared on 2026-10-31 (the emblem in quadrant-only terminals
-such as Terminal.app, images under an overlay) come with the results.
-
-## Relations
-
-- Depends on: [Move ratatui-image from 12.0.0-rc.3 to its final release](01M6217WNNH2P5GF1545D08C2Z-move-ratatui-image-from-12-0-0-rc-3-to-its-final-release.md)
+The checks waited for the final ratatui-image 12.0.0. It is in asqr since
+`b10af7d` (2026-12-27), with the same source as rc.3, so they can run.
+The overlay dimming (ADR 84) and the replay (ADR 101) are not checked in
+real terminals yet either. The other questions prepared on 2026-10-31
+(the emblem in quadrant-only terminals such as Terminal.app, images under
+an overlay) come with the results.

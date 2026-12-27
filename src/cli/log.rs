@@ -171,7 +171,8 @@ fn try_rotate(
         return Ok(());
     }
     std::fs::rename(&log, &moved)?;
-    let cutoff = SystemTime::from(now) - QUIET_BEFORE_COMPRESSION;
+    let now = SystemTime::try_from(now).expect("the present fits the system's time");
+    let cutoff = now - QUIET_BEFORE_COMPRESSION;
     compress_old(dir, File::try_lock, &moved, cutoff)
 }
 
@@ -507,7 +508,8 @@ mod rotation {
 
     /// Sets the last write to `path` to `hours` before the time `stamp`.
     fn written_hours_before(path: &Path, stamp: &str, hours: u64) {
-        let time = SystemTime::from(at(stamp)) - Duration::from_secs(hours * 3600);
+        let time = SystemTime::try_from(at(stamp)).expect("a system time")
+            - Duration::from_secs(hours * 3600);
         OpenOptions::new()
             .write(true)
             .open(path)

@@ -16,10 +16,10 @@ use super::scroll::scroll;
 use super::{
     DiffLayout, EditRequest, Effect, Extent, FieldShape, Offset, Page, PanePage, QueueChoice,
     REFUSED_NAME, RowCut, SessionState, SettingsKey, SettingsPane, Switcher, SwitcherKey,
-    TOO_LONG_NAME, not_removed_notice, removal_notice,
+    TOO_LONG_NAME, deletion_notice, hiding_notice, not_dismissed_notice,
 };
 use crate::format::{Answer, ContextEntry, SessionResult, same_session_id};
-use crate::queue::{QueueLocation, RemoveError, Removed, WaitingQueue};
+use crate::queue::{DeleteEmptyError, Hidden, HideError, QueueLocation, WaitingQueue};
 use crate::settings::{Setting, SettingsStore};
 
 /// How a finished session ends.
@@ -64,7 +64,10 @@ pub enum AppEffect {
     Switch(QueueLocation),
     /// Take this queue out of the lists for new work (ADR 108); the
     /// switcher stays open.
-    RemoveQueue(QueueLocation),
+    HideQueue(QueueLocation),
+    /// Delete this queue, which held nothing (ADR 114); the switcher stays
+    /// open.
+    DeleteEmptyQueue(QueueLocation),
 }
 
 /// What shows over the screen, at most one at a time.
@@ -81,6 +84,11 @@ pub enum Overlay {
     /// The settings pane (see [`App::settings_pane`]).
     Settings,
 }
+
+/// The warning that tmux sends no focus reports. It fits the status line at
+/// the minimum width of 60 columns with its mark, and names the option to
+/// set; the README and spec section 8.9 say why.
+pub const FOCUS_REPORTS_OFF: &str = "set tmux's focus-events on, or images may stay blank";
 
 /// What kind of news a notice or a session's message is, which decides
 /// its colour in the status line (ADR 38).
@@ -275,6 +283,16 @@ impl App {
         }
     }
 
+    /// Warns that tmux sends asqr no focus reports, so a Kitty image that
+    /// tmux dropped while asqr was out of view stays blank (ADR 111). A
+    /// notice already showing stays, as for the settings problems; the log
+    /// has the warning either way.
+    pub fn report_focus_reports_off(&mut self) {
+        if self.notice.is_none() {
+            self.notice(Tone::Warning, FOCUS_REPORTS_OFF);
+        }
+    }
+
     /// Shows what the first start's save came to. A write that failed
     /// always shows. The confirmation shows only where no other notice
     /// does, as the status line holds one.
@@ -413,12 +431,17 @@ impl App {
         self.switcher.as_ref()
     }
 
-    /// Says what came of the removal of queue `label`.
-    pub fn removed(&mut self, label: &str, outcome: &Result<Removed, RemoveError>) {
-        self.show(removal_notice(label, outcome));
+    /// Says what came of the hiding of queue `label`.
+    pub fn hidden(&mut self, label: &str, outcome: &Result<Hidden, HideError>) {
+        self.show(hiding_notice(label, outcome));
     }
 
-    /// Hands the open switcher the queues looked at again after a removal.
+    /// Says what came of the deletion of queue `label`.
+    pub fn deleted(&mut self, label: &str, outcome: &Result<(), DeleteEmptyError>) {
+        self.show(deletion_notice(label, outcome));
+    }
+
+    /// Hands the open switcher the queues looked at again after a hiding or a deletion.
     pub fn refresh_queues(&mut self, choice: QueueChoice) {
         if let Some(switcher) = &mut self.switcher {
             switcher.refresh(choice);
@@ -571,11 +594,12 @@ impl App {
                     self.switcher = None;
                     AppEffect::Switch(target)
                 }
-                SwitcherKey::CannotRemove(why) => {
-                    self.show(not_removed_notice(&why));
+                SwitcherKey::CannotDismiss(why) => {
+                    self.show(not_dismissed_notice(&why));
                     AppEffect::None
                 }
-                SwitcherKey::Remove(target) => AppEffect::RemoveQueue(target),
+                SwitcherKey::Hide(target) => AppEffect::HideQueue(target),
+                SwitcherKey::Delete(target) => AppEffect::DeleteEmptyQueue(target),
             };
         }
         if let Some(pane) = &mut self.pane {
@@ -876,6 +900,30 @@ mod tests {
         app.show_first_start_notice(failed.clone());
 
         assert_eq!(app.current_notice(), Some(&failed));
+    }
+
+    #[test]
+    fn the_focus_reports_warning_shows_unless_a_notice_is_there() {
+        let mut app = App::default();
+        app.report_focus_reports_off();
+        assert_eq!(
+            app.current_notice(),
+            Some(&Notice::new(Tone::Warning, FOCUS_REPORTS_OFF))
+        );
+
+        let mut app = App::default();
+        app.report_settings_problems(&problems(&["a problem"]));
+        app.report_focus_reports_off();
+        assert_eq!(
+            app.current_notice(),
+            Some(&Notice::new(Tone::Warning, "a problem"))
+        );
+    }
+
+    /// With its mark, the warning fits the narrowest screen asqr draws.
+    #[test]
+    fn the_focus_reports_warning_fits_the_minimum_width() {
+        assert!(FOCUS_REPORTS_OFF.chars().count() + 2 <= 60);
     }
 
     #[test]
@@ -1733,6 +1781,7 @@ mod tests {
             agent_dir: None,
             waiting: 0,
             watched,
+            empty: false,
         };
         QueueChoice {
             rows: vec![row("asqr-todos", true), row("default", false)],
@@ -1863,7 +1912,7 @@ mod tests {
         assert_eq!(app.active().expect("active").answers()[0].custom, None);
     }
 
-    /// `choice` with a third queue, `old`, which the switcher may remove.
+    /// `choice` with a third queue, `old`, which the switcher may hide.
     fn with_old() -> QueueChoice {
         let mut choice = choice();
         let mut old = choice.rows[1].clone();
@@ -1874,7 +1923,7 @@ mod tests {
     }
 
     /// An app with the switcher open over `with_old` and asking whether
-    /// to remove `old`.
+    /// to hide `old`.
     fn asking_about_old() -> App {
         let mut app = App::default();
         app.open_queues(with_old());
@@ -1886,12 +1935,12 @@ mod tests {
     }
 
     #[test]
-    fn y_asks_for_the_removal_and_the_switcher_stays_open() {
+    fn y_asks_for_the_hiding_and_the_switcher_stays_open() {
         let mut app = asking_about_old();
 
         assert_eq!(
             app.handle(key('y')),
-            AppEffect::RemoveQueue(QueueLocation::named(
+            AppEffect::HideQueue(QueueLocation::named(
                 std::path::Path::new("/data/asqr"),
                 "old"
             ))
@@ -1900,7 +1949,27 @@ mod tests {
     }
 
     #[test]
-    fn a_queue_the_switcher_does_not_remove_is_a_notice() {
+    fn y_on_the_question_of_an_empty_queue_deletes_it() {
+        let mut app = App::default();
+        let mut choice = with_old();
+        choice.rows[2].empty = true;
+        app.open_queues(choice);
+        app.handle(key('j'));
+        app.handle(key('j'));
+        assert_eq!(app.handle(code(KeyCode::Backspace)), AppEffect::None);
+
+        assert_eq!(
+            app.handle(key('y')),
+            AppEffect::DeleteEmptyQueue(QueueLocation::named(
+                std::path::Path::new("/data/asqr"),
+                "old"
+            ))
+        );
+        assert!(app.switcher().is_some());
+    }
+
+    #[test]
+    fn a_queue_the_switcher_does_not_dismiss_is_a_notice() {
         let mut app = App::default();
         app.open_queues(choice());
 
@@ -1908,26 +1977,26 @@ mod tests {
 
         assert_eq!(
             app.current_notice().map(|notice| notice.text.as_str()),
-            Some("asqr watches asqr-todos itself; switch to another queue to remove it")
+            Some("asqr watches asqr-todos itself; switch to another queue to hide it")
         );
         assert!(app.switcher().is_some(), "the switcher stays open");
     }
 
     #[test]
-    fn after_a_removal_the_switcher_shows_the_queues_looked_at_again() {
+    fn after_hiding_the_switcher_shows_the_queues_looked_at_again() {
         let mut app = asking_about_old();
         app.handle(key('y'));
 
-        app.removed("old", &Ok(crate::queue::Removed::Now { rejected: vec![] }));
+        app.hidden("old", &Ok(crate::queue::Hidden::Now { rejected: vec![] }));
         app.refresh_queues(choice());
 
         assert_eq!(
             app.current_notice().map(|notice| notice.text.as_str()),
-            Some("✔ removed queue old")
+            Some("✔ hid queue old")
         );
         let switcher = app.switcher().expect("still open");
         assert_eq!(switcher.choice().rows.len(), 2);
-        assert_eq!(switcher.cursor(), 1, "the row above the removed one");
+        assert_eq!(switcher.cursor(), 1, "the row above the hidden one");
     }
 
     #[test]
@@ -1938,7 +2007,7 @@ mod tests {
 
         assert_eq!(app.handle(key('y')), AppEffect::None, "the dialog closes");
         assert!(app.switcher().and_then(Switcher::confirming).is_some());
-        assert!(matches!(app.handle(key('y')), AppEffect::RemoveQueue(_)));
+        assert!(matches!(app.handle(key('y')), AppEffect::HideQueue(_)));
     }
 
     // -----------------------------------------------------------------

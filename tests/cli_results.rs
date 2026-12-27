@@ -536,13 +536,13 @@ fn modified_at(sandbox: &Sandbox, name: &str, time: &str) {
         .write(true)
         .open(sandbox.queue_dir().join("outbox").join(name))
         .expect("opens")
-        .set_modified(time.into())
+        .set_modified(time.try_into().expect("a system time"))
         .expect("mtime set");
 }
 
 /// The current time minus `minutes`, in the form results use.
 fn minutes_ago(minutes: i64) -> String {
-    let then = jiff::Zoned::now()
+    let then = jiff::ZonedDateTime::now()
         .checked_sub(jiff::SignedDuration::from_mins(minutes))
         .expect("in range");
     rfc3339(&then)

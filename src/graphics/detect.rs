@@ -14,7 +14,7 @@ use std::time::Duration;
 #[cfg(unix)]
 use std::time::Instant;
 
-use super::{Graphics, Passthrough, Protocol};
+use super::{FocusRule, Graphics, Passthrough, Protocol};
 use crate::terminal_env::{TerminalEnv, TmuxState};
 
 // ---------------------------------------------------------------------
@@ -105,13 +105,27 @@ pub fn settle_passthrough(
     }
 }
 
+// ---------------------------------------------------------------------
+// Focus reports
+// ---------------------------------------------------------------------
+
+/// Whether tmux sends asqr's pane no focus reports, its `focus-events` is
+/// off, where only a focus gain brings back Kitty images and deletes tmux
+/// dropped (ADRs 24 and 110). Without the reports such an image stays
+/// blank until its session is asked again. A tmux that did not say counts
+/// as sending them, as a warning about it would be a guess.
+pub fn focus_reports_off(graphics: &Graphics, tmux: Option<&TmuxState>) -> bool {
+    graphics.focus_rule() != FocusRule::Never
+        && tmux.and_then(TmuxState::focus_events) == Some(false)
+}
+
 /// Puts the pane's `allow-passthrough` back as it was before the `Picker`
 /// was built: at once with [`PanePassthrough::restore`], or when dropped
 /// after [`PanePassthrough::allow_all`] set `all` for the run. `tmux`
 /// runs tmux with the arguments it gets and returns what it printed, or
 /// `None` when it cannot run or fails.
 ///
-/// ratatui-image 12.0.0-rc.3 runs `tmux set -p allow-passthrough on` in every
+/// ratatui-image 12.0.0 runs `tmux set -p allow-passthrough on` in every
 /// `Picker` constructor in a terminal that names tmux, which would
 /// override the person's own setting for the pane on every start. The
 /// same test decides here whether to take a snapshot, so this acts exactly
@@ -211,7 +225,7 @@ pub const QUERY_WAIT: Duration = Duration::from_secs(5);
 
 /// How far short of [`QUERY_WAIT`] a query that ran out may come back:
 /// ratatui-image waits the time left in whole milliseconds, rounded down
-/// (12.0.0-rc.3 `picker.rs` l.597-604).
+/// (12.0.0 `picker.rs` l.597-604).
 const QUERY_WAIT_ROUNDING: Duration = Duration::from_millis(10);
 
 /// How long [`discard_late_answers`] waits for the next byte of a late
@@ -732,5 +746,57 @@ mod tests {
         assert!(!follow(quick, None), "answered in time");
         assert!(!follow(quick, Some("on\t1\tkitty\n")));
         assert!(!follow(quick, Some("on\tmany\t\n")));
+    }
+
+    // -----------------------------------------------------------------
+    // Focus reports
+    // -----------------------------------------------------------------
+
+    /// Only Kitty images behind tmux depend on focus reports, and only a
+    /// tmux that says `focus-events` is off gets the warning.
+    #[test]
+    fn focus_reports_count_as_off_only_where_tmux_says_so_and_images_need_them() {
+        let tmux = |focus_events: &str| {
+            Some(TmuxState::parse(&format!(
+                "all\t1\t\t1\t1\t0\t3.8\t{focus_events}"
+            )))
+        };
+        let kitty = |passthrough| Graphics {
+            passthrough,
+            ..Graphics::KITTY
+        };
+
+        assert!(focus_reports_off(
+            &kitty(Passthrough::Always),
+            tmux("0").as_ref()
+        ));
+        assert!(focus_reports_off(
+            &kitty(Passthrough::WhileVisible),
+            tmux("0").as_ref()
+        ));
+        assert!(!focus_reports_off(
+            &kitty(Passthrough::Always),
+            tmux("1").as_ref()
+        ));
+        assert!(
+            !focus_reports_off(&kitty(Passthrough::Always), tmux("").as_ref()),
+            "not said"
+        );
+        assert!(
+            !focus_reports_off(&kitty(Passthrough::Always), None),
+            "not asked"
+        );
+        assert!(
+            !focus_reports_off(&kitty(Passthrough::None), tmux("0").as_ref()),
+            "no passthrough"
+        );
+        let sixel = Graphics {
+            protocol: Protocol::Sixel,
+            ..kitty(Passthrough::Always)
+        };
+        assert!(
+            !focus_reports_off(&sixel, tmux("0").as_ref()),
+            "drawn where the cursor is"
+        );
     }
 }

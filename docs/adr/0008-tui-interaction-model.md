@@ -22,6 +22,8 @@ Amended by [78. Open code, Markdown and diff entries with the system opener](007
 `o` opens the entry shown in the app for its file type, not only an
 image
 
+Amended by [118. Open a question with the cursor on its answer](0118-open-a-question-with-the-cursor-on-its-answer.md)
+
 ## Context
 
 The person answering has to get through many questions fast, often with
