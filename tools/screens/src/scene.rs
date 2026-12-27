@@ -10,7 +10,10 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use asqr::format::{make_context_paths_absolute, parse_session, same_session_id, validate};
+use asqr::format::{
+    CarriedFrom, ContextEntry, Session, SessionResult, make_context_paths_absolute, parse_session,
+    same_session_id, validate,
+};
 use asqr::tui::SessionState;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde::Deserialize;
@@ -30,6 +33,10 @@ pub struct Scene {
     pub emblem: Emblem,
     /// The queue asqr watches, by name; the default queue without one.
     pub queue: Option<String>,
+    /// The person's home folder, which asqr names `~` where a path lies
+    /// below it. Without one nothing is named `~`, so a picture does not
+    /// depend on the machine that draws it.
+    pub home: Option<PathBuf>,
     #[serde(default)]
     pub keys: Vec<Key>,
     #[serde(default)]
@@ -37,6 +44,88 @@ pub struct Scene {
     #[serde(default)]
     pub elsewhere: Vec<Elsewhere>,
     pub switcher: Option<Switcher>,
+    /// Draws asqr's start picker, which comes before any session, over the
+    /// `[switcher]`'s queues instead of asqr's screen; the keys go to it.
+    #[serde(default)]
+    pub start_picker: bool,
+    /// Draws asqr's first-start screen (spec section 7.1) instead of asqr's
+    /// screen; the keys go to it. The settings file's path in `[settings]`
+    /// is the one its footer names.
+    #[serde(default)]
+    pub first_start: bool,
+    /// Session files asqr answered with an error, whose dialogs show.
+    #[serde(default)]
+    pub invalid: Vec<InvalidSession>,
+    pub settings: Option<SettingsFile>,
+    /// The title of the session the person had open, which the scene's
+    /// first session replaced by continuing its draft: the status line
+    /// shows the information notice asqr gives for it (spec section 7.9).
+    pub replaced: Option<String>,
+    /// Shows the scene's one session as `asqr replay` shows a finished
+    /// session (spec section 7.11).
+    pub replay: Option<ReplayScene>,
+    /// The picture a terminal with graphics shows where the screen shows an
+    /// image entry, relative to the scene file. It is the file of an image
+    /// entry of the scene's sessions, and the scene's keys bring that entry
+    /// up; the tool paints it into the cells asqr gave the image
+    /// (`crate::picture`).
+    pub image: Option<PathBuf>,
+}
+
+/// What the archive knows about the finished session a scene replays.
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ReplayScene {
+    /// The REF `asqr history` prints for the session.
+    pub reference: String,
+    pub outcome: ReplayOutcome,
+    /// When the session was finished, as the status line writes it, such
+    /// as `Thu 29 Oct 16:41`.
+    pub finished: String,
+    /// The result file, in the result format, relative to the scene file,
+    /// whose answers fill the session in as a replay fills them in.
+    pub result: Option<PathBuf>,
+    /// The month bundle the session came from, such as `2026-10.zip`.
+    pub bundle: Option<String>,
+    /// The sessions waiting in the queue, which the title bar counts.
+    #[serde(default)]
+    pub waiting: usize,
+    /// The files the session showed, as the archive recorded them.
+    #[serde(default)]
+    pub files: Vec<ReplayFileScene>,
+}
+
+/// How a finished session ended, as `asqr history` words it.
+#[derive(Debug, Deserialize, PartialEq, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+pub enum ReplayOutcome {
+    Sent,
+    Rejected,
+    Error,
+    Withdrawn,
+    #[serde(rename = "none")]
+    NoResult,
+}
+
+/// A file a replayed session showed and what the archive recorded of it.
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ReplayFileScene {
+    /// The path the session names the file at, as the session file writes
+    /// it: relative to the session file, or absolute.
+    pub path: String,
+    pub original_path: String,
+    /// `kept`, `not_kept`, `missing`, `unreadable` or `not_recorded`.
+    pub state: String,
+    pub sha256: Option<String>,
+    pub size: Option<u64>,
+    pub modified: Option<String>,
+    pub kept_size: Option<u64>,
+    pub reason: Option<String>,
+    /// Where the copy lay in the archive, such as `files/9f2c….rs`.
+    pub copy: Option<String>,
+    /// Why a kept copy cannot be shown.
+    pub damaged: Option<String>,
 }
 
 /// Where the context pane goes, as asqr's `--layout`.
@@ -66,6 +155,19 @@ pub enum Emblem {
 pub struct SessionEntry {
     pub file: PathBuf,
     pub id: Option<String>,
+    /// The earlier session whose draft this one continues, which the
+    /// header names (spec section 4.3).
+    pub carried_from: Option<CarriedFromEntry>,
+}
+
+/// The session a scene's session continues the draft of.
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct CarriedFromEntry {
+    pub id: String,
+    /// The earlier session's title; the header names it by its id without
+    /// one.
+    pub title: Option<String>,
 }
 
 /// A queue no asqr watches in which sessions wait.
@@ -74,6 +176,39 @@ pub struct SessionEntry {
 pub struct Elsewhere {
     pub queue: String,
     pub waiting: usize,
+}
+
+/// A session file asqr found invalid and answered with an error, as the
+/// dialog shows it.
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct InvalidSession {
+    pub id: String,
+    /// Each problem the file has, as validation words it.
+    pub errors: Vec<String>,
+}
+
+/// The settings file as the settings pane names it, and what holds the
+/// `Context` setting for the run.
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SettingsFile {
+    /// The path the frame's bottom edge names. The tool reads the file at
+    /// that path if there is one, so a path in a folder that exists on no
+    /// machine, such as `/home/someone/.config/asqr/settings.toml`, keeps a
+    /// picture from depending on the machine that draws it.
+    pub path: Option<PathBuf>,
+    /// What holds `Context` at the scene's `layout`, as `--layout` or
+    /// `ASQR_LAYOUT` does in asqr.
+    pub context_held_by: Option<ContextHeldBy>,
+}
+
+/// What can hold the `Context` setting for a run.
+#[derive(Debug, Deserialize, PartialEq, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+pub enum ContextHeldBy {
+    Flag,
+    Variable,
 }
 
 /// What the queue switcher shows when a key opens it.
@@ -250,6 +385,32 @@ pub fn parse_scene(text: &str) -> Result<Scene> {
             }
         }
     }
+    if scene.replay.is_some() && scene.sessions.len() != 1 {
+        anyhow::bail!("a replay needs a session: the scene lists exactly one [[sessions]]");
+    }
+    if scene.replaced.is_some()
+        && !scene
+            .sessions
+            .first()
+            .is_some_and(|s| s.carried_from.is_some())
+    {
+        anyhow::bail!("`replaced` needs a first session with `carried_from`");
+    }
+    if scene.first_start
+        && scene
+            .settings
+            .as_ref()
+            .and_then(|file| file.path.as_ref())
+            .is_none()
+    {
+        anyhow::bail!("`first_start` needs a `[settings]` with a `path`, which its footer names");
+    }
+    if scene.first_start && scene.start_picker {
+        anyhow::bail!("`first_start` and `start_picker` draw one screen each: give one");
+    }
+    if scene.start_picker && scene.switcher.is_none() {
+        anyhow::bail!("`start_picker` needs a [switcher] with the queues to pick from");
+    }
     Ok(scene)
 }
 
@@ -272,7 +433,7 @@ pub fn load_sessions(scene: &Scene, scene_file: &Path) -> Result<Vec<SessionStat
     let mut sessions: Vec<SessionState> = Vec::new();
     for entry in &scene.sessions {
         let file = base.join(&entry.file);
-        let state = load_session(&file, entry.id.as_deref())
+        let state = load_session(&file, entry.id.as_deref(), entry.carried_from.as_ref())
             .with_context(|| format!("reading the session {}", file.display()))?;
         if sessions
             .iter()
@@ -285,7 +446,60 @@ pub fn load_sessions(scene: &Scene, scene_file: &Path) -> Result<Vec<SessionStat
     Ok(sessions)
 }
 
-fn load_session(file: &Path, id: Option<&str>) -> Result<SessionState> {
+/// The picture the scene's `image` names, as an absolute path, or `None`
+/// for a scene without one.
+///
+/// The picture stands for an image entry asqr shows, so it must be the file
+/// of an image entry of the scene's sessions; any other path is refused.
+/// Both are compared as the file system resolves them, as an entry's path
+/// keeps the `..` it was joined with.
+pub fn image_file(scene: &Scene, scene_file: &Path) -> Result<Option<PathBuf>> {
+    let Some(image) = &scene.image else {
+        return Ok(None);
+    };
+    let file = scene_file.parent().unwrap_or(Path::new("")).join(image);
+    let named = std::fs::canonicalize(&file)
+        .with_context(|| format!("reading the image {}", file.display()))?;
+    let sessions = load_sessions(scene, scene_file)?;
+    let shown = sessions
+        .iter()
+        .flat_map(|state| image_paths(state.session()))
+        .filter_map(|path| std::fs::canonicalize(path).ok())
+        .any(|path| path == named);
+    if !shown {
+        anyhow::bail!(
+            "`image` names {}, which is no image entry of the scene's sessions",
+            file.display()
+        );
+    }
+    Ok(Some(named))
+}
+
+/// The paths of the image entries of `session`, on its questions and their
+/// options.
+fn image_paths(session: &Session) -> Vec<&str> {
+    session
+        .questions
+        .iter()
+        .flat_map(|question| {
+            let options = question.options.iter().flatten();
+            question
+                .context
+                .iter()
+                .chain(options.flat_map(|option| option.context.iter()))
+        })
+        .filter_map(|entry| match entry {
+            ContextEntry::Image(image) => Some(image.path.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn load_session(
+    file: &Path,
+    id: Option<&str>,
+    carried_from: Option<&CarriedFromEntry>,
+) -> Result<SessionState> {
     let bytes = std::fs::read(file)?;
     let mut raw: serde_json::Value = serde_json::from_slice(&bytes)?;
     make_context_paths_absolute(&mut raw, file);
@@ -303,7 +517,15 @@ fn load_session(file: &Path, id: Option<&str>) -> Result<SessionState> {
         let errors: Vec<String> = errors.iter().map(ToString::to_string).collect();
         anyhow::bail!("{}", errors.join("; "));
     }
-    Ok(SessionState::new(id, session, None))
+    let draft = carried_from.map(|from| {
+        let mut draft = SessionResult::draft(&id, "", Vec::new());
+        draft.carried_from = Some(CarriedFrom {
+            id: from.id.clone(),
+            title: from.title.clone(),
+        });
+        draft
+    });
+    Ok(SessionState::new(id, session, draft.as_ref()))
 }
 
 #[cfg(test)]
@@ -337,7 +559,7 @@ mod tests {
             scene.caption,
             "The queue switcher over a session, inside tmux"
         );
-        assert_eq!((scene.columns, scene.rows), (80, 24));
+        assert_eq!((scene.columns, scene.rows), (94, 24));
         assert_eq!(
             (scene.layout, scene.emblem),
             (Layout::Auto, Emblem::Sextant)
@@ -353,8 +575,9 @@ mod tests {
         assert_eq!(
             scene.sessions,
             [SessionEntry {
-                file: "../../../examples/sessions/release-checklist.json".into(),
-                id: None
+                file: "../../../examples/sessions/agent-release.json".into(),
+                id: None,
+                carried_from: None
             }]
         );
         assert_eq!(
@@ -372,7 +595,7 @@ mod tests {
             SwitcherQueue {
                 name: Some("asqr-todos".to_owned()),
                 dir: None,
-                waiting: 2,
+                waiting: 1,
                 watched: true,
                 empty: false
             }
@@ -388,6 +611,157 @@ mod tests {
                 name: "ntropy".to_owned(),
                 tmux_session: Some("ntropy".to_owned())
             }]
+        );
+    }
+
+    #[test]
+    fn image_names_the_picture_painted_where_the_image_shows() {
+        let scene = parse_scene(&format!("{SIZE}image = \"talqi.webp\"\n")).expect("parses");
+
+        assert_eq!(scene.image, Some(PathBuf::from("talqi.webp")));
+    }
+
+    /// A scene file in `dir` with `image`, whose session shows `shown.png`
+    /// on an option, and `other.png` only as the path of a code entry.
+    fn scene_with_image(dir: &Path, image: &str) -> (Scene, PathBuf) {
+        for picture in ["shown.png", "other.png"] {
+            image::RgbImage::new(2, 2)
+                .save(dir.join(picture))
+                .expect("written");
+        }
+        std::fs::write(
+            dir.join("session.json"),
+            r#"{"asqr": 2, "questions": [{"id": "q", "text": "?", "kind": "single",
+                "context": [{"type": "code", "path": "other.png"}],
+                "options": [{"id": "a", "label": "A",
+                    "context": [{"type": "image", "path": "shown.png"}]}]}]}"#,
+        )
+        .expect("written");
+        let scene = parse_scene(&format!(
+            "{SIZE}image = \"{image}\"\n[[sessions]]\nfile = \"session.json\"\n"
+        ))
+        .expect("parses");
+        (scene, dir.join("scene.toml"))
+    }
+
+    #[test]
+    fn the_image_of_an_entry_is_taken() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let (scene, file) = scene_with_image(dir.path(), "shown.png");
+
+        let image = image_file(&scene, &file).expect("taken");
+
+        assert_eq!(
+            image,
+            Some(std::fs::canonicalize(dir.path().join("shown.png")).expect("exists"))
+        );
+    }
+
+    #[test]
+    fn an_image_no_entry_shows_is_refused() {
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let (scene, file) = scene_with_image(dir.path(), "other.png");
+
+        let error = image_file(&scene, &file)
+            .map(|image| format!("taken: {image:?}"))
+            .unwrap_or_else(|error| format!("{error:#}"));
+
+        assert!(
+            error.contains("other.png") && error.contains("no image entry"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_scene_without_an_image_paints_none() {
+        let scene = parse_scene(SIZE).expect("parses");
+
+        assert_eq!(image_file(&scene, Path::new("scene.toml")).ok(), Some(None));
+    }
+
+    #[test]
+    fn a_session_that_continues_a_draft_reads_with_the_replaced_title() {
+        let scene = parse_scene(&format!(
+            "{SIZE}replaced = \"Round one\"\n\
+             [[sessions]]\nfile = \"one.json\"\n\
+             [sessions.carried_from]\nid = \"round-1\"\ntitle = \"Round one\"\n"
+        ))
+        .expect("the scene parses");
+
+        assert_eq!(scene.replaced.as_deref(), Some("Round one"));
+        assert_eq!(
+            scene.sessions[0].carried_from,
+            Some(CarriedFromEntry {
+                id: "round-1".to_owned(),
+                title: Some("Round one".to_owned())
+            })
+        );
+    }
+
+    #[test]
+    fn a_replaced_title_needs_a_session_that_continues_a_draft() {
+        let error = error_of(&format!(
+            "{SIZE}replaced = \"Round one\"\n[[sessions]]\nfile = \"one.json\"\n"
+        ));
+
+        assert!(
+            error.contains("`replaced` needs a first session with `carried_from`"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_first_start_needs_the_path_of_the_settings_file() {
+        let error = error_of(&format!("{SIZE}first_start = true\n"));
+
+        assert!(
+            error.contains("`first_start` needs a `[settings]` with a `path`"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn invalid_sessions_and_the_settings_file_read() {
+        let scene = parse_scene(&format!(
+            "{SIZE}layout = \"below\"\n\
+             [[invalid]]\nid = \"broken\"\nerrors = [\"asqr: must be 2\"]\n\
+             [settings]\npath = \"~/.config/asqr/settings.toml\"\ncontext_held_by = \"flag\"\n"
+        ))
+        .expect("the scene parses");
+
+        assert_eq!(
+            scene.invalid,
+            [InvalidSession {
+                id: "broken".to_owned(),
+                errors: vec!["asqr: must be 2".to_owned()]
+            }]
+        );
+        assert_eq!(
+            scene.settings,
+            Some(SettingsFile {
+                path: Some(PathBuf::from("~/.config/asqr/settings.toml")),
+                context_held_by: Some(ContextHeldBy::Flag)
+            })
+        );
+    }
+
+    #[test]
+    fn a_start_picker_needs_a_switcher() {
+        let error = error_of(&format!("{SIZE}start_picker = true\n"));
+
+        assert!(
+            error.contains("`start_picker` needs a [switcher]"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_context_hold_other_than_a_flag_or_a_variable_is_an_error() {
+        let error = error_of(&format!("{SIZE}[settings]\ncontext_held_by = \"config\"\n"));
+
+        assert!(
+            error.contains("context_held_by") || error.contains("config"),
+            "{error}"
         );
     }
 

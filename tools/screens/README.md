@@ -36,7 +36,7 @@ that names it.
 # What the picture shows; index.md shows it under the picture.
 caption = "The queue switcher over a session, inside tmux"
 # The terminal's size in cells.
-columns = 80
+columns = 94
 rows = 24
 # Where the context pane goes, as asqr's --layout: auto, beside or below.
 # Optional, auto by default.
@@ -53,7 +53,7 @@ keys = ["w"]
 
 # The sessions waiting, in queue order; the first one shows.
 [[sessions]]
-file = "../../../examples/sessions/release-checklist.json"
+file = "../../../examples/sessions/agent-release.json"
 
 # Queues no asqr watches in which sessions wait, for the status line.
 [[elsewhere]]
@@ -85,12 +85,25 @@ tmux_session = "ntropy"
 | `keys` | The keys pressed, in order. Default: none. |
 | `[[sessions]]` `file` | A session file, relative to the scene file. |
 | `[[sessions]]` `id` | The session's id. Default: the session's own `id`, else the file's name without `.json`. |
+| `[sessions.carried_from]` `id`, `title` | The earlier session whose draft the session continues (spec 4.3). The header says `continues your draft of "<title>"`, or names the id where there is no `title`. |
+| `replaced` | The title of the session the person had open, which the scene's first session replaced by continuing its draft: the status line shows asqr's information notice for it (spec 7.9). The first session needs a `carried_from`. |
 | `[[elsewhere]]` `queue`, `waiting` | A queue no asqr watches and how many sessions wait in it. |
 | `[switcher]` `tmux_session` | The tmux session asqr runs in. Without it, asqr runs outside tmux. |
 | `[switcher]` `root` | The directory of the named queues, where the switcher offers a new queue. Required when a row has a `name`. |
 | `[[switcher.queues]]` `name` or `dir` | A named queue under `root`, or a `--dir` queue shown as written; one of the two. |
 | `[[switcher.queues]]` `waiting`, `watched`, `empty` | The sessions waiting in it (default 0), whether this asqr watches it (default false) and whether it holds nothing (default false), which the key bar shows as `backspace  delete`. |
 | `[[switcher.taken]]` `name`, `tmux_session` | A queue another asqr watches, and the tmux session it runs in. |
+| `start_picker` | `true` draws asqr's start picker (spec 7.1) over the `[switcher]`'s queues instead of asqr's screen; the keys go to the picker. Needs a `[switcher]`. Default `false`. |
+| `first_start` | `true` draws asqr's first-start screen (spec 7.1) instead of asqr's screen; the keys go to it. Needs a `[settings]` `path`, which its footer names, and `home` to show it with `~`. Default `false`. |
+| `[[invalid]]` `id`, `errors` | A session file asqr answered with an error, and each problem it had, as the dialog shows them. |
+| `[replay]` `reference`, `outcome`, `finished` | Shows the scene's one session as `asqr replay` shows a finished one (spec 7.11): the REF `asqr history` prints, how it ended (`sent`, `rejected`, `error`, `withdrawn` or `none`) and when, as the status line writes it, such as `Thu 29 Oct 16:41`. The scene lists exactly one `[[sessions]]`. |
+| `[replay]` `result` | A result file in the result format, relative to the scene file, whose answers fill the session in: those of a sent or rejected result, the unsent draft of a withdrawn one. Examples are in `tools/screens/results/`. |
+| `[replay]` `bundle`, `waiting` | The month bundle the session came from, such as `2026-10.zip`, and the sessions waiting in the queue, which the title bar counts. |
+| `[[replay.files]]` | A file the session showed and what the archive recorded: `path` as the session file writes it, `original_path`, `state` (`kept`, `not_kept`, `missing`, `unreadable` or `not_recorded`), and where known `sha256`, `size`, `modified`, `kept_size`, `reason`, `copy` and `damaged`. A kept file is drawn from the file at `path`. |
+| `image` | A picture, relative to the scene file, that a terminal with graphics shows where the screen shows an image entry: the file of an image entry of the scene's sessions, which the scene's keys bring up. The tool cannot tell which entry is on screen; a path that is no image entry of the scene's sessions is an error. See "Images" below. |
+| `home` | The person's home folder, which asqr names `~` where a path lies below it. Without one nothing is named `~`. |
+| `[settings]` `path` | The settings file's path, as the frame of the settings pane names it at its bottom edge. The tool reads the file at that path if there is one: a path in a folder that exists on no machine, such as `/home/someone/.config/asqr/settings.toml`, keeps the picture independent of the machine. |
+| `[settings]` `context_held_by` | `flag` or `variable`: `Context` is held at the scene's `layout` as `--layout` or `ASQR_LAYOUT` holds it, which locks the row in the pane. |
 
 The switcher shows its rows in the order the scene lists them; asqr lists
 a `--dir` queue first, then the named queues by name.
@@ -110,11 +123,16 @@ app before the next one, as asqr's run loop does. A frame that shows
 `loading…` in the context pane waits for the entry to load, up to 60
 seconds, before the next key.
 
-A key that would make asqr finish a session, quit, open an entry, open an
-editor or switch the queue is an error: a picture cannot show what
-follows it. A key that saves a draft writes none; the picture shows the
-answer all the same. `w` opens the switcher with the scene's
-`[switcher]`, and closing it shows the scene's `[[elsewhere]]` again.
+A key that would make asqr quit, open an entry, open an editor or switch
+the queue is an error, and so is a key that takes a queue in the start
+picker, and so is one that quits or presses the button of the first-start
+screen: a picture cannot show what follows it. A key that finishes a
+session removes it from the screen with the notice asqr shows (`✔ sent`,
+`✗ rejected`) and writes no result. A key that saves a draft writes none;
+the picture shows the answer all the same. A change in the settings pane
+applies to the screen behind it and is not saved. `w` opens the switcher
+with the scene's `[switcher]`, and closing it shows the scene's
+`[[elsewhere]]` again.
 
 ### Sessions
 
@@ -139,6 +157,9 @@ scene `id` other than the session's own is an error. A session whose
 
 The help and the empty queue show `asqr <version>`. After the version
 bump, `just screens` draws every picture again with the new version.
+The pictures the guide in `docs/guide` shows are drawn by
+`just guide-pictures`, which writes every scene into
+`docs/guide/pictures` and removes the `index.md` of the run.
 
 ## The look
 
@@ -182,6 +203,28 @@ Ghostty curves them. Ghostty is under the MIT licence, kept in
 `LICENSE-ghostty`. The arcs and the diagonals are anti-aliased by
 distance to their path, so their edge pixels may differ a little from
 Ghostty's.
+
+## Images
+
+asqr works out the cells an image takes from the picture's pixels, the
+cell size and the room the viewer gives it, the same for every graphics
+protocol (`Image::lay_out` in `src/graphics/image.rs`). The tool gives
+asqr its own cell, 15 by 39 pixels, so the half blocks it draws take the
+cells the image takes in a terminal with graphics.
+
+A scene with `image` gets that picture where a terminal with graphics
+shows it. The cells with an RGB background are the image's, as half
+blocks colour every cell of an image in RGB and asqr draws its own
+screen in the terminal's named colours; they must form one rectangle,
+so a scene with an `ansi` entry in RGB colours or Talqi on the empty
+queue cannot take an `image`. The tool clears those cells to the
+terminal's background and paints the picture into their pixels as
+ratatui-image sends it under the Kitty protocol: scaled with
+`DynamicImage::resize` and asqr's `Triangle` filter into the cells,
+proportions kept, at their top left, and blended by its alpha over the
+background. A picture asqr enlarges three times or more goes to the
+terminal at a divisor of the cell's pixels for the terminal to enlarge
+(ADR 80); the tool scales it to the full pixels in one step.
 
 ## Fonts and licences
 
@@ -243,14 +286,16 @@ character before it.
 ## Limits
 
 - Images in the context pane are drawn as half blocks, each cell two
-  pixels of the image, sized for the picture's cells.
+  pixels of the image, sized for the picture's cells, unless the scene
+  names its `image` (below).
 - No ligatures: Victor Mono's ligatures, such as `->` or `!=`, show as
   their characters. Ghostty shapes them with the font features `calt`,
   `clig` and `liga`, which needs a text shaper.
 - Glyphs are rasterized by ab_glyph, not by Core Text, so their strokes
   can look a little thinner or thicker than in Ghostty.
-- Keys that finish a session, quit, open an entry, open an editor or
-  switch the queue are refused, and no draft is written.
+- Keys that quit, open an entry, open an editor, switch the queue or take
+  a queue in the start picker are refused, and no draft or result is
+  written.
 - A session that follows one outside the scene shows that one's id as
   written, as the tool has no archive to find its title in.
 - A character no committed font has is an error naming it and its cell.

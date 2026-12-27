@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use assert_cmd::Command;
 use image::codecs::png::CompressionType;
 use screens::fonts::{CELL_HEIGHT, CELL_WIDTH};
-use screens::raster::{PADDING, encode_png, rasterize};
+use screens::raster::{PADDING, encode_png};
 use screens::scene::read_scene;
 use screens::{LOAD_CAP, scenes_dir};
 
@@ -29,8 +29,7 @@ fn scene_files() -> Vec<PathBuf> {
 /// The picture of the scene in `file`, as PNG bytes.
 fn picture(file: &Path) -> Vec<u8> {
     let scene = read_scene(file).expect("the scene parses");
-    let buf = screens::play::play(&scene, file, LOAD_CAP).expect("the scene plays");
-    let image = rasterize(&buf).expect("the fonts have every glyph");
+    let image = screens::draw(&scene, file, LOAD_CAP).expect("the scene draws");
     encode_png(&image, CompressionType::Fast)
 }
 
@@ -77,7 +76,7 @@ fn the_binary_writes_a_picture_per_scene_and_the_index() {
     let size = image::open(&picture)
         .map(|image| (image.width(), image.height()))
         .ok();
-    assert_eq!(size, Some((80 * 15 + 20, 24 * 39 + 20)));
+    assert_eq!(size, Some((94 * 15 + 20, 24 * 39 + 20)));
     let index = std::fs::read_to_string(out.path().join("index.md")).unwrap_or_default();
     assert!(index.contains("(help.png)"), "{index}");
 }

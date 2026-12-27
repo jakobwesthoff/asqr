@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A user guide with pictures of every screen, in `docs/guide`: first steps,
+  answering sessions, what an agent can ask, queues and settings, and every
+  key and command.
+
 ### Changed
 
 - asqr draws images with ratatui-image 13.0.0-rc.4. It finds tmux by

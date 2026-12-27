@@ -1,0 +1,7 @@
+caption = "An info item, which shows a text and takes only a note"
+columns = 140
+rows = 30
+keys = ["right", "right", "right"]
+
+[[sessions]]
+file = "../../../examples/sessions/retry-review.json"

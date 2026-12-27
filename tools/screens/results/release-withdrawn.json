@@ -1,0 +1,13 @@
+{
+  "asqr": 2,
+  "id": "01M6BXWSE1YWK621KKRSNPWH2H",
+  "status": "withdrawn",
+  "submitted_at": "2026-10-29T11:20:44+00:00",
+  "session_sha256": "ede676b7c6c4422ed50899dc64b12a557bbcbbc5028d2d46ae0b9ef2432b16be",
+  "draft": {
+    "answers": [
+      { "question": "go", "selected": ["later"] },
+      { "question": "highlights", "custom": "Startup is" }
+    ]
+  }
+}

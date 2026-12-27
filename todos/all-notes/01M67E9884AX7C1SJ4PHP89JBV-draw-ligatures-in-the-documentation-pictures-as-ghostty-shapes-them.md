@@ -2,7 +2,6 @@
 title: "Draw ligatures in the documentation pictures as Ghostty shapes them"
 kind: chore
 component: project
-status: blocked
 origin: discussion
 tags: [ux]
 ---
@@ -37,12 +36,12 @@ and does not change.
 
 ## Decision (Jakob, 2026-10-31, in the chat)
 
-After the guide merges: the guide goes in with plain pictures, then the
-shaper re-renders the pictures with ligature pairs (17 of 44 scenes at
+After the guide merges, which it did on 2026-12-27: the guide goes in
+with plain pictures, then the shaper re-renders the pictures with ligature pairs (17 of 44 scenes at
 most, by a search for the pairs; the guide's branch has 48 scenes since
 2026-11-01, not searched again), and Jakob reviews only those.
 Rejected: before the guide, not at all, no date.
 
 ## Relations
 
-- Depends on: [Write a user guide with screenshots, every key and the agent setup](01M50JVCC635YS0REQGD31MBBQ-write-a-user-guide-with-screenshots-every-key-and-the-agent-setup.md)
+- Relates to: [Publish the user guide as a website with a design of its own](01M50JVCC635YS0REQGD31MBBQ-publish-the-user-guide-as-a-website-with-a-design-of-its-own.md)

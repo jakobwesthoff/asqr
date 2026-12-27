@@ -1,7 +1,7 @@
 caption = "The help over a session, with the screen behind it dimmed"
-columns = 80
+columns = 94
 rows = 24
 keys = ["?"]
 
 [[sessions]]
-file = "../../../examples/sessions/release-checklist.json"
+file = "../../../examples/sessions/agent-release.json"
