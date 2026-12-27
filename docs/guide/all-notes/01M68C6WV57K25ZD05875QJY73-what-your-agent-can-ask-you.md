@@ -8,8 +8,9 @@ site:
 ---
 Your agent can put a whole set of questions in front of you at once: the
 open decisions before it starts, a list of review findings, drafts to
-choose from. This page shows what to ask your agent for, what you then see
-in asqr, and how to go on from your answers.
+choose from. It can also walk you through something it prepared, such as a
+report or a new text. This page shows what to ask your agent for, what you
+then see in asqr, and how to go on from your answers.
 
 ## Ask for a session
 
@@ -19,7 +20,7 @@ Your own words are enough:
 > Use asqr to ask me the open questions about the release.
 
 Your agent writes the questions, and the session shows up in asqr. The
-sections below show four tasks this works well for, each with a sentence you
+sections below show tasks this works well for, each with a sentence you
 can start from. They follow patterns in the skill, the instructions that come
 with asqr and teach your agent how to ask. Your agent adapts them to the task,
 so your sessions can look different.
@@ -86,6 +87,29 @@ you move between the options, asqr shows the image of the one under the
 cursor.
 
 ![An image entry with its caption beside the question, as a terminal with graphics shows it](../pictures/context-image.png)
+
+## Go through a text or a report
+
+Sometimes your agent has no list of questions, but something you should look
+at: a draft, a report, a set of images. In one long message it is hard to
+follow, and hard to comment on. Ask for it in pieces:
+
+> Show me the new documentation through asqr, section by section, so that I
+> can approve each one or comment on it.
+
+You get a tab for each section, with a line on what it is about and the text
+beside it. You approve the section or write what should change, and go on to
+the next. A piece that needs no answer from you, such as a summary, can come
+as an info item: you read it and move on, or write a note.
+
+Your comments reach your agent section by section, so it knows which part you
+mean. After it has reworked them, ask it to show you only what changed.
+
+> [!TIP]
+> A text beside a question names its pictures but does not show them. Ask your
+> agent to show each picture on its own, right after the section it belongs to.
+
+## More patterns
 
 The skill has patterns for more tasks, such as restructuring a document or
 rating candidates. `asqr skill patterns` prints them all.

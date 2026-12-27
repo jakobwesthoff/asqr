@@ -17,6 +17,11 @@ of them, or when you need to see a diff, a file or an image before you can
 decide. In asqr every question has a tab of its own. You pick an option,
 type your own answer, add a note, or skip what you cannot decide yet.
 
+It is just as useful when your agent has something to show you, such as a
+report, a draft or a set of images. You go through it piece by piece instead
+of scrolling through one long message, and you can approve or comment on each
+piece right where you read it.
+
 ## How it works
 
 You keep asqr open in one terminal while your agent works in another.
@@ -44,7 +49,7 @@ the page for what you want to do:
 - **Learn the screen and the keys.** [Answering a
   session](01M6916HYT9Z4N422AX47A8JQH-answering-a-session.md) covers what
   you need for most sessions.
-- **Get better questions.** [What your agent can ask
+- **See what asqr is good for.** [What your agent can ask
   you](01M68C6WV57K25ZD05875QJY73-what-your-agent-can-ask-you.md) shows how
   to ask for a session and what sessions can look like.
 - **Work on several projects.**
