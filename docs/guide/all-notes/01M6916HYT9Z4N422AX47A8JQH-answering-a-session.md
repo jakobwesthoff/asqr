@@ -36,6 +36,8 @@ pages after it have the details.
   own answer, which starts with `✎`, what you type goes straight into the
   answer. `esc` leaves the field.
 - `n` writes a note on the question.
+- A question opens with the cursor on your answer, or on the default while
+  you have not touched it, so `enter` keeps it.
 
 Every question is optional. An option marked `◀ default` is the asker's
 recommendation, and left as it is, it counts as your answer. [Questions

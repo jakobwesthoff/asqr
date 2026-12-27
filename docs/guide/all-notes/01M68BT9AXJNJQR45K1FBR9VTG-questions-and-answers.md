@@ -4,8 +4,14 @@ tags: [guide/answer]
 site:
   order: 5
 ---
-A session holds questions of four kinds. This page shows each of them,
-and how defaults, your own answers and notes work.
+A session holds questions of four kinds. This page shows each of them, and how
+defaults, your own answers and notes work.
+
+A question opens with the cursor on your answer, or on the default while you
+have not touched it, so `enter` right away keeps it. A multiple choice with
+several options selected opens on the first of them, an own answer you picked
+opens with its field taking the keys, and a question without an answer opens on
+its first row.
 
 ## Single choice
 
@@ -21,12 +27,16 @@ a pick.
 
 ## Multiple choice
 
-You pick any number of options, within the limits the question sets. The
-hint under the question names them: "pick between 2 and 3 items", "pick
-at least 2 items", "pick up to 3 items", "pick 2 items" or "pick any".
-`space` toggles the option under the cursor, a digit toggles that option,
-and `enter` moves on. A selection beyond the upper limit is refused with
-the message "at most N options".
+You pick any number of options. A question can set a target range, which the
+hint under it names: "pick between 2 and 3 items", "pick at least 2 items",
+"pick up to 3 items" or "pick 2 items". Without a range it reads "pick any".
+`space` toggles the option under the cursor, a digit toggles that option, and
+`enter` moves on.
+
+The range is a target, and asqr refuses no pick. Once you picked an option, the
+hint counts your picks, as in "pick up to 3 items · 4 picked", green within the
+range and yellow outside it. Your own answer is not counted. A selection outside
+the range goes to your agent like any other.
 
 ![A multiple choice with its default option checked and a second option toggled](../pictures/multi-default.png)
 

@@ -30,7 +30,8 @@ terminal. This page names the parts of the screen from the top down.
 5. **The question.** Its text, kept to a reading width of 100 columns by
    default. Under it a dim hint says how to answer: "pick one", "pick up
    to 3 items", "type your answer", or on an info item "nothing to
-   answer".
+   answer". Where a multiple choice sets a target range, the hint
+   also counts your picks, such as "pick up to 3 items · 4 picked".
 6. **The options.** The row under the cursor has a pointer, `❯`, and is
    filled. In a single choice the options show `( )` and `(•)`, in a
    multiple choice `[ ]` and `[x]`. The option's number is dim, its label

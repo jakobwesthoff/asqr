@@ -102,7 +102,8 @@ in any case.
 ### The screen
 
 The replay is the screen you know, with your answers filled in and nothing
-writable. It opens on the first question, and its last tab is `Result`.
+writable. It opens on the first question, and its last tab is `Result`. As in a
+live session, a question opens with the cursor on its answer.
 The title bar reads `asqr ◷ read-only` followed by the title, and shows
 the queue and `replay <REF>` at the right end. The status line at rest,
 in the warning colour, says how the session ended and when.

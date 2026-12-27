@@ -33,8 +33,12 @@ These keys work on the rows of a question and its options.
 | `q`, `ctrl-c` | Quit asqr and keep your answers as a draft. In the context pane `q` goes back instead. |
 | `?` | Shows the help. |
 
-- In a multiple choice, a selection beyond `max` is refused with the
-  message "at most N options".
+- A question opens with the cursor on its answer: on the selected option, an
+  untouched default included, and on the first of them where a multiple choice
+  has several. Where your own answer is the pick, the cursor is on it and its
+  field has the keys. Else it is on the first row.
+- In a multiple choice, a pick beyond `max` goes through, and the count under
+  the question turns yellow.
 - `enter` on the last question moves on to the review tab.
 - `enter` on the option that is already picked keeps it picked.
 - Inside a field, every key that produces text types, so `n`, `q` and

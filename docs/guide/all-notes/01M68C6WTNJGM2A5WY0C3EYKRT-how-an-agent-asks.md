@@ -175,7 +175,8 @@ The result is a JSON file in the outbox. Its `status` is `submitted`,
 `withdrawn`. A submitted result lists every question once, in the order of
 the session. An info item appears only when you wrote a note on it.
 
-- `selected` holds the ids of the options you picked.
+- `selected` holds the ids of the options you picked. A multiple choice's
+  `min` and `max` are a target, so there can be fewer or more of them.
 - `custom` holds the text you typed.
 - `note` holds your note on the question.
 - A skipped question has `skipped: true`.
