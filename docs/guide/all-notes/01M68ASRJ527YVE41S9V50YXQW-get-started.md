@@ -54,7 +54,8 @@ without any setup. Outside tmux, both use the default queue.
 
 > [!TIP]
 > In tmux, put `set -g allow-passthrough all` into your tmux
-> configuration, so desktop notifications and images reach your terminal.
+> configuration, so desktop notifications and images reach your terminal, and
+> `set -g focus-events on`, so images do not stay blank.
 > [Notifications, the terminal and
 > tmux](01M68C1XVP8WV9Z6NWRJ1BEWT8-notifications-the-terminal-and-tmux.md)
 > says why.

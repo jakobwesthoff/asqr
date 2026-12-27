@@ -146,6 +146,14 @@ sequences through. [Notifications, the terminal and
 tmux](01M68C1XVP8WV9Z6NWRJ1BEWT8-notifications-the-terminal-and-tmux.md#inside-tmux)
 gives the line for your tmux configuration.
 
+### An image stays blank in tmux
+
+The image arrived while your terminal did not show asqr. asqr sends it again
+when it gets the focus back, which tmux only reports with `set -g
+focus-events on`. [Notifications, the terminal and
+tmux](01M68C1XVP8WV9Z6NWRJ1BEWT8-notifications-the-terminal-and-tmux.md#inside-tmux)
+has the details.
+
 ### asqr says another asqr is watching this queue
 
 `error: another asqr is watching this queue (pid <pid> on <host>)`: one

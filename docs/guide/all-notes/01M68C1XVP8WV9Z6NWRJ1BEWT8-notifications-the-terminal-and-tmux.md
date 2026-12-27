@@ -46,15 +46,25 @@ configuration:
 
 ```
 set -g allow-passthrough all
+set -g focus-events on
 ```
 
-Without it asqr shows images as coarse blocks and rings the bell instead
-of sending a notification. With `on` instead of `all`, tmux drops what asqr
-sends while its window is in the background, and an image that arrives
-then stays empty until asqr gets the focus again, which it only learns
-from tmux with `set -g focus-events on`. In kitty and Ghostty, with tmux
-3.4 or later, asqr sets `all` for its own pane while it runs and puts the
-pane's setting back when it quits.
+Without passthrough asqr shows images as coarse blocks and rings the bell
+instead of sending a notification. With `on` instead of `all`, tmux drops what
+asqr sends while its window is in the background, and an image that arrives then
+stays empty until asqr gets the focus again. In kitty and Ghostty, with tmux 3.4
+or later, asqr sets `all` for its own pane while it runs and puts the pane's
+setting back when it quits.
+
+Even with `all`, tmux passes nothing on from a session no client shows. An image
+that arrives while your client shows another session, or while no client is
+attached, is lost at that moment. Under the Kitty protocol, asqr sends it again
+when it gets the focus back.
+
+asqr learns of the focus only with `focus-events` on. Where images go out under
+the Kitty protocol and tmux has it off, the status line warns at start: `set
+tmux's focus-events on, or images may stay blank`. tmux applies a change of
+`focus-events` to an attached client only after it detaches and attaches again.
 
 ## Size and colours
 
