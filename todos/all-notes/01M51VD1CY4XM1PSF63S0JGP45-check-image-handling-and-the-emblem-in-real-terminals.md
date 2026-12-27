@@ -85,20 +85,20 @@ attached, and a tmux before 3.4 if one is at hand.
   memory stays flat when sessions with images are opened and closed
   repeatedly).
 - WezTerm gets the iTerm2 protocol, Konsole blocks.
-- iTerm2 gets the iTerm2 protocol (spec section 8.8). ratatui-image
-  12.0.0 probably picks Kitty there: iTerm2 answers the Kitty query but
-  has no unicode placeholders, and 12.0.0 rules Kitty out only for
-  WezTerm and Konsole (read in its `src/picker.rs`, 2026-12-27, not
-  reproduced; fixed upstream in 13.0.0-rc.2).
-- On a Retina display, images in iTerm2 may come out at half their size
-  under the iTerm2 protocol
-  (https://github.com/ratatui/ratatui-image/issues/231, fixed upstream
-  in 13.0.0-rc.0).
+- iTerm2 gets the iTerm2 protocol (spec section 8.8), and on a Retina
+  display images fill their cells instead of half of them. Both came with
+  ratatui-image 13.0.0-rc.4 (ADR 119) and are tested only with a stand-in
+  that answers as iTerm2 3.7.9 does (`tests/tui_pty.rs`,
+  `iterm2_gets_its_own_protocol_though_it_accepts_the_kitty_query`).
+- Inside tmux, the pane's title is the same after quitting asqr as
+  before, and never shows `Gi=31` (ADR 119).
 
 ## Decision (Jakob, 2026-10-31, in the chat)
 
-The checks waited for the final ratatui-image 12.0.0. It is in asqr since
-`b10af7d` (2026-12-27), with the same source as rc.3, so they can run.
+The checks waited for the final ratatui-image 12.0.0, which came on
+2026-12-27 (`b10af7d`). asqr moved on to 13.0.0-rc.4 the same day (ADR
+119), which queries the terminal in another way, so every query row
+counts only once checked with it. The checks can run.
 The overlay dimming (ADR 84) and the replay (ADR 101) are not checked in
 real terminals yet either. The other questions prepared on 2026-10-31
 (the emblem in quadrant-only terminals such as Terminal.app, images under

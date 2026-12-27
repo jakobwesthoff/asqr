@@ -14,7 +14,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use ratatui::widgets::Widget;
 use ratatui_image::protocol::Protocol as Encoded;
-use ratatui_image::protocol::kitty::Kitty;
+use ratatui_image::protocol::kitty::{Kitty, KittyOptions};
 
 use super::placeholders::{DIACRITICS, PLACEHOLDER};
 use super::{Graphics, Images, Passthrough, Protocol};
@@ -136,7 +136,7 @@ pub(crate) fn sent_size(buf: &Buffer) -> (u32, u32) {
 /// The Kitty ids of the images `buf` shows: the low three bytes from the
 /// foreground colour of the placeholders, the high byte from the third
 /// mark, which the first placeholder of each row carries (ratatui-image
-/// 12.0.0 `protocol/kitty.rs` l.169-213).
+/// 13.0.0-rc.4 `protocol/kitty.rs`, `render`).
 pub(crate) fn kitty_ids_on_screen(buf: &Buffer) -> BTreeSet<u32> {
     buf.content()
         .iter()
@@ -221,7 +221,7 @@ pub(crate) fn kitty_positions(buf: &Buffer) -> Vec<((u16, u16), Option<Place>)> 
 /// through ratatui-image alone.
 pub(crate) fn draw_kitty(buf: &mut Buffer, id: u32, area: Rect) {
     let picture = DynamicImage::new_rgba8(1, 1);
-    let kitty = Kitty::new(picture, area.as_size(), id, false, false, false)
+    let kitty = Kitty::new(picture, area.as_size(), id, KittyOptions::default())
         .expect("a picture of one pixel encodes");
     ratatui_image::Image::new(&Encoded::Kitty(kitty)).render(area, buf);
 }

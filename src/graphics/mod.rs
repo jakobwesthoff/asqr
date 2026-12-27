@@ -230,7 +230,7 @@ pub struct Graphics {
     pub cell: CellSize,
     /// Whether every command goes out wrapped for tmux's passthrough, the
     /// Kitty deletes as the transmissions. The wrapping follows what
-    /// ratatui-image sees: it wraps where the terminal names tmux, also
+    /// ratatui-image sees: it wraps where tmux answered its query, also
     /// where asqr runs in no tmux pane it could ask, as over ssh.
     pub tmux_wrapped: bool,
     /// What tmux passes from asqr's pane for the run, settled once the
@@ -259,8 +259,9 @@ impl Graphics {
     };
 
     /// What `picker` found out from the terminal's answer to its query,
-    /// with no passthrough yet: it is settled after the query.
-    pub fn from_picker(picker: &Picker) -> Graphics {
+    /// which reported `capabilities`, with no passthrough yet: it is
+    /// settled after the query.
+    pub fn from_picker(picker: &Picker, capabilities: &[Capability]) -> Graphics {
         let font = picker.font_size();
         Graphics {
             protocol: match picker.protocol_type() {
@@ -275,9 +276,7 @@ impl Graphics {
             },
             tmux_wrapped: picker.tmux_detected(),
             passthrough: Passthrough::None,
-            kitty_compression: picker
-                .capabilities()
-                .contains(&Capability::KittyCompression),
+            kitty_compression: capabilities.contains(&Capability::KittyCompression),
         }
     }
 

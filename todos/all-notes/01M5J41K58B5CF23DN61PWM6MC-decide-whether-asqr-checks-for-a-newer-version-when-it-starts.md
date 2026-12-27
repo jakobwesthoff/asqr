@@ -131,6 +131,13 @@ page, with the host only, or with both versions and no link; a check at
 start and then at most once every 24 hours, at start only, or at start
 with the time of the last check kept in a file.
 
+## Re-checked (Jakob, 2026-12-27, in asqr)
+
+Stays parked. It used to wait for the notice's design round, which was
+itself to wait until this todo is taken up. The design round is now the
+first step once it is taken up. Rejected: the normal backlog, the design
+round right away, dropping it.
+
 ## Revisit when
 
-The notice's design round has run.
+No trigger known; reconsider at the next sweep.

@@ -86,15 +86,20 @@ impl TerminalEnv {
     }
 
     /// Whether the terminal names tmux: a `TERM` that starts with `tmux`,
-    /// or a `TERM_PROGRAM` of `tmux`. ratatui-image takes exactly this for
-    /// tmux, wraps every command for tmux's passthrough then, and runs
-    /// `tmux set -p allow-passthrough on` in every picker it builds
-    /// (12.0.0 `picker.rs` l.336-350). Over ssh from a tmux pane,
-    /// `TERM` comes along and `TMUX` does not.
+    /// or a `TERM_PROGRAM` of `tmux`. Over ssh from a tmux pane, `TERM`
+    /// comes along and `TMUX` does not.
     pub fn tmux_like_term(&self) -> bool {
         self.set("TERM")
             .is_some_and(|term| term.starts_with("tmux"))
             || self.set("TERM_PROGRAM") == Some("tmux")
+    }
+
+    /// Whether the environment says that tmux takes what asqr writes: it
+    /// runs in a tmux pane, or its terminal names tmux. ratatui-image finds
+    /// tmux by asking instead, so it can find one this does not know, as
+    /// after ssh from a tmux pane with a `TERM` set by hand.
+    pub fn expects_tmux(&self) -> bool {
+        self.in_tmux_pane() || self.tmux_like_term()
     }
 }
 

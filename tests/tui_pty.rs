@@ -41,6 +41,17 @@ const NO_GRAPHICS: &str = "\x1b[0n";
 /// cells of 10×20 pixels, then the status report.
 const KITTY_GRAPHICS: &str = "\x1b_Gi=31;OK\x1b\\\x1b[6;20;10t\x1b[0n";
 
+/// How iTerm2 3.7.9 answers the graphics query on a Retina display: it
+/// accepts the Kitty query, though it knows no Unicode placeholders, names
+/// Sixel and itself, and gives its cells of 11×24 pixels in points, the
+/// plain cell size rounded.
+const ITERM2_GRAPHICS: &str = "\x1b_Gi=31;OK\x1b\\\x1b[?62;4c\x1bP>|iTerm2 3.7.9\x1b\\\x1b[6;12;6t\x1b]1337;ReportCellSize=12.0;5.5;2.0\x1b\\\x1b[0n";
+
+/// How tmux itself answers the graphics query outside its passthrough
+/// wrapper: it names itself in its device attributes and reports its
+/// status. ratatui-image then queries again inside the wrapper.
+const TMUX_ITSELF: &str = "\x1b[>84;0;0c\x1b[0n";
+
 /// What the stand-in tmux reports for a pane with passthrough on, one
 /// client attached, a client terminal that names itself not, the pane
 /// showing in the current window, unzoomed, and tmux 3.5.
@@ -307,8 +318,13 @@ impl Tui {
     /// Waits until asqr has asked the terminal for its graphics protocol.
     /// The status request ends the query.
     fn wait_for_the_query(&self) {
+        self.wait_for_queries(1);
+    }
+
+    /// Waits until asqr has sent `count` rounds of the graphics query.
+    fn wait_for_queries(&self, count: usize) {
         let start = Instant::now();
-        while !self.output().contains("[5n") {
+        while self.output().matches("[5n").count() < count {
             assert!(
                 start.elapsed() < PATIENCE,
                 "asqr never queried the terminal"
@@ -321,6 +337,15 @@ impl Tui {
     /// terminal sends it.
     fn answer_the_query(&mut self, answer: &str) {
         self.wait_for_the_query();
+        self.send(answer);
+    }
+
+    /// Answers the terminal query as a terminal behind tmux does: tmux
+    /// answers the first round itself, and the second, inside its
+    /// passthrough wrapper, gets `answer` from the terminal.
+    fn answer_the_query_through_tmux(&mut self, answer: &str) {
+        self.answer_the_query(TMUX_ITSELF);
+        self.wait_for_queries(2);
         self.send(answer);
     }
 
@@ -1625,18 +1650,17 @@ fn over_ssh_from_a_tmux_pane_the_terminal_is_queried_through_the_passthrough() {
             ("TMUX", ""),
             ("TERM", "tmux-256color"),
             ("TERM_PROGRAM", "pty-test"),
-            ("WEZTERM_EXECUTABLE", ""),
         ],
     );
 
-    tui.answer_the_query(NO_GRAPHICS);
+    tui.answer_the_query_through_tmux(NO_GRAPHICS);
     tui.wait_for("Nothing to answer");
     tui.press("q");
 
     assert_eq!(tui.wait_for_exit(), 0);
     let output = tui.output();
     assert!(output.contains("\x1bPtmux;"), "wrapped: {output:?}");
-    assert_eq!(output.matches("[5n").count(), 1, "{output:?}");
+    assert_eq!(output.matches("[5n").count(), 2, "{output:?}");
     let commands =
         std::fs::read_to_string(sandbox.home().join(TMUX_COMMANDS)).expect("tmux was run");
     assert!(
@@ -1968,16 +1992,9 @@ fn showing_a_kitty_image_before(
     next: Option<&str>,
 ) -> Tui {
     let dir = sandbox.queue_dir();
-    // asqr inherits the variables of the terminal the tests run in. A
-    // `TERM_PROGRAM` of tmux makes ratatui-image wrap every command for
-    // passthrough, and WezTerm's or Konsole's variable rules the Kitty
-    // protocol out whatever the terminal answers (ratatui-image
-    // 12.0.0-rc.3 `picker.rs` l.133-140), where empty counts as unset.
-    let mut variables = vec![
-        ("TERM_PROGRAM", "pty-test"),
-        ("WEZTERM_EXECUTABLE", ""),
-        ("KONSOLE_VERSION", ""),
-    ];
+    // asqr inherits the variables of the terminal the tests run in, which
+    // would name that terminal.
+    let mut variables = vec![("TERM_PROGRAM", "pty-test")];
     variables.extend_from_slice(environment);
     let mut tui = Tui::start_with(
         sandbox,
@@ -1985,7 +2002,12 @@ fn showing_a_kitty_image_before(
         tmux_state,
         &variables,
     );
-    tui.answer_the_query(KITTY_GRAPHICS);
+    // A tmux that names itself in `TERM` answers the query itself too.
+    if environment.contains(&("TERM", "tmux-256color")) {
+        tui.answer_the_query_through_tmux(KITTY_GRAPHICS);
+    } else {
+        tui.answer_the_query(KITTY_GRAPHICS);
+    }
     tui.wait_for("Nothing to answer");
 
     let picture = sandbox.home().join("red.png");
@@ -2074,6 +2096,36 @@ fn without_asqr_log_the_log_has_no_kitty_frame_lines() {
     assert!(!log.contains("frame sent a Kitty image"), "{log}");
 }
 
+/// iTerm2 cannot show Kitty images through placeholder cells, so it gets
+/// images in its own protocol, sized for the pixels its display has.
+#[test]
+fn iterm2_gets_its_own_protocol_though_it_accepts_the_kitty_query() {
+    let sandbox = Sandbox::new();
+    let dir = sandbox.queue_dir();
+    let mut tui = Tui::start_with(
+        &sandbox,
+        &["--dir", dir.to_str().expect("UTF-8"), "--no-notify"],
+        PASSTHROUGH_ON,
+        &[
+            ("TMUX", ""),
+            ("TERM", "xterm-256color"),
+            ("TERM_PROGRAM", "iTerm.app"),
+        ],
+    );
+    tui.answer_the_query(ITERM2_GRAPHICS);
+    tui.wait_for("Nothing to answer");
+    tui.press("q");
+    assert_eq!(tui.wait_for_exit(), 0);
+
+    let log = read_log(&sandbox.log_path());
+    let line = log
+        .lines()
+        .find(|line| line.contains("graphics protocol detected protocol="))
+        .expect("the detected protocol is logged");
+    assert!(line.contains("protocol=Iterm2"), "{line}");
+    assert!(line.contains("cell=11x24"), "{line}");
+}
+
 /// `ASQR_LOG=debug` brings the frame that sends a Kitty image into the
 /// log, through the variable as asqr reads it.
 #[test]
@@ -2136,7 +2188,6 @@ fn kitty_images_are_deleted_after_the_frame_and_before_quitting() {
 #[test]
 fn inside_tmux_the_deletes_on_quitting_go_out_before_the_pane_s_passthrough_is_put_back() {
     let sandbox = Sandbox::new();
-    // `TERM` makes ratatui-image wrap its commands for tmux.
     let mut tui = showing_a_kitty_image_with(
         &sandbox,
         "on\t1\t\t1\t1\t0\t3.4",
@@ -2307,19 +2358,13 @@ fn inside_tmux_kitty_images_pass_from_a_hidden_pane_until_asqr_quits() {
     for (answer, all) in [(KITTY_GRAPHICS, true), (NO_GRAPHICS, false)] {
         let sandbox = Sandbox::new();
         let dir = sandbox.queue_dir();
-        // `TERM` makes ratatui-image wrap its commands for tmux.
         let mut tui = Tui::start_with(
             &sandbox,
             &["--dir", dir.to_str().expect("UTF-8"), "--no-notify"],
             "on\t1\t\t1\t1\t0\t3.4",
-            &[
-                ("TERM", "tmux-256color"),
-                ("TERM_PROGRAM", "pty-test"),
-                ("WEZTERM_EXECUTABLE", ""),
-                ("KONSOLE_VERSION", ""),
-            ],
+            &[("TERM", "tmux-256color"), ("TERM_PROGRAM", "pty-test")],
         );
-        tui.answer_the_query(answer);
+        tui.answer_the_query_through_tmux(answer);
         tui.wait_for("Nothing to answer");
         tui.press("q");
         assert_eq!(tui.wait_for_exit(), 0);
@@ -2342,6 +2387,49 @@ fn inside_tmux_kitty_images_pass_from_a_hidden_pane_until_asqr_quits() {
             &["set -p allow-passthrough on", "set -p allow-passthrough on"]
         };
         assert_eq!(sets, expected, "{answer:?}: {commands}");
+    }
+}
+
+/// tmux takes the Kitty query outside its passthrough wrapper for the
+/// pane's title, so asqr pushes the title before the query and pops it
+/// after, also under `--no-title`, where asqr sets no title of its own.
+/// Outside tmux nothing takes the query for a title.
+#[test]
+fn inside_tmux_the_query_leaves_the_pane_s_title_as_it_was() {
+    for (tmux, count) in [("/tmp/tmux-501/default,1,0", 1), ("", 0)] {
+        let sandbox = Sandbox::new();
+        let dir = sandbox.queue_dir();
+        let mut tui = Tui::start_with(
+            &sandbox,
+            &[
+                "--dir",
+                dir.to_str().expect("UTF-8"),
+                "--no-notify",
+                "--no-title",
+            ],
+            PASSTHROUGH_ON,
+            &[
+                ("TMUX", tmux),
+                ("TERM", "xterm-256color"),
+                ("TERM_PROGRAM", "pty-test"),
+            ],
+        );
+        tui.answer_the_query(NO_GRAPHICS);
+        tui.wait_for("Nothing to answer");
+        tui.press("q");
+        assert_eq!(tui.wait_for_exit(), 0);
+
+        let output = tui.output();
+        let (push, pop) = ("\x1b[22;2t", "\x1b[23;2t");
+        assert_eq!(output.matches(push).count(), count, "{output:?}");
+        assert_eq!(output.matches(pop).count(), count, "{output:?}");
+        if count > 0 {
+            let query = first(&output, "\x1b_Gi=31");
+            assert!(
+                first(&output, push) < query && query < first(&output, pop),
+                "{output:?}"
+            );
+        }
     }
 }
 

@@ -79,11 +79,12 @@ pub fn passthrough_all_for_images(graphics: &Graphics, tmux: Option<&TmuxState>)
 /// settled: `all` where asqr set it (`set_all`) or found it, `on` as
 /// tmux's answer says, and none outside tmux.
 ///
-/// A terminal that names tmux outside a tmux pane, as after ssh from one,
-/// is a tmux asqr cannot ask. Its pane passes sequences at least while it
-/// shows, where the query was answered at all, and may drop them while it
-/// is hidden, as `on` does.
+/// A tmux that answered the query outside a tmux pane, as after ssh from
+/// one, is a tmux asqr cannot ask. Its pane passes sequences at least while
+/// it shows, where the terminal answered through it at all, and may drop
+/// them while it is hidden, as `on` does.
 pub fn settle_passthrough(
+    graphics: &Graphics,
     env: &TerminalEnv,
     tmux: Option<&TmuxState>,
     set_all: bool,
@@ -92,7 +93,7 @@ pub fn settle_passthrough(
         return Passthrough::Always;
     }
     if !env.in_tmux_pane() {
-        return if env.tmux_like_term() {
+        return if graphics.tmux_wrapped {
             Passthrough::WhileVisible
         } else {
             Passthrough::None
@@ -125,12 +126,12 @@ pub fn focus_reports_off(graphics: &Graphics, tmux: Option<&TmuxState>) -> bool 
 /// runs tmux with the arguments it gets and returns what it printed, or
 /// `None` when it cannot run or fails.
 ///
-/// ratatui-image 12.0.0 runs `tmux set -p allow-passthrough on` in every
-/// `Picker` constructor in a terminal that names tmux, which would
-/// override the person's own setting for the pane on every start. The
-/// same test decides here whether to take a snapshot, so this acts exactly
-/// where the library does. A tmux that cannot show the option, with no
-/// server or before 3.3, gets no snapshot and is left alone.
+/// ratatui-image 13.0.0-rc.4 runs `tmux set -p allow-passthrough on` when
+/// tmux answers its query, which would override the person's own setting
+/// for the pane on every start. The snapshot has to come before the query,
+/// so it is taken wherever the environment says tmux may answer
+/// ([`TerminalEnv::expects_tmux`]). A tmux that cannot show the option,
+/// with no server or before 3.3, gets no snapshot and is left alone.
 pub struct PanePassthrough<R: FnMut(&[&str]) -> Option<String>> {
     tmux: R,
     /// The pane's value before, `Some(None)` when the pane had none of its
@@ -139,10 +140,9 @@ pub struct PanePassthrough<R: FnMut(&[&str]) -> Option<String>> {
 }
 
 impl<R: FnMut(&[&str]) -> Option<String>> PanePassthrough<R> {
-    /// Takes the snapshot, where `env` names a terminal ratatui-image
-    /// takes for tmux.
+    /// Takes the snapshot, where `env` says tmux may answer the query.
     pub fn snapshot(env: &TerminalEnv, mut tmux: R) -> Self {
-        let before = if env.tmux_like_term() {
+        let before = if env.expects_tmux() {
             tmux(&["show-options", "-p", "-v", "allow-passthrough"]).map(|shown| {
                 let value = shown.trim();
                 (!value.is_empty()).then(|| value.to_owned())
@@ -225,7 +225,9 @@ pub const QUERY_WAIT: Duration = Duration::from_secs(5);
 
 /// How far short of [`QUERY_WAIT`] a query that ran out may come back:
 /// ratatui-image waits the time left in whole milliseconds, rounded down
-/// (12.0.0 `picker.rs` l.597-604).
+/// (13.0.0-rc.4 `picker.rs`, `poll_and_parse`). Inside tmux the query has
+/// two rounds with a wait each, but tmux answers the first itself, so only
+/// the second can run out.
 const QUERY_WAIT_ROUNDING: Duration = Duration::from_millis(10);
 
 /// How long [`discard_late_answers`] waits for the next byte of a late
@@ -435,9 +437,21 @@ mod tests {
 
     #[test]
     fn the_passthrough_for_the_run_is_the_one_the_pane_has_at_last() {
-        let settled = |vars: &[(&str, &str)], state: Option<String>, set_all: bool| {
+        let settled_wrapped = |vars: &[(&str, &str)], state: Option<String>, set_all, wrapped| {
             let state = state.as_deref().map(TmuxState::parse);
-            settle_passthrough(&TerminalEnv::from_pairs(vars), state.as_ref(), set_all)
+            let graphics = Graphics {
+                tmux_wrapped: wrapped,
+                ..Graphics::HALF_BLOCKS
+            };
+            settle_passthrough(
+                &graphics,
+                &TerminalEnv::from_pairs(vars),
+                state.as_ref(),
+                set_all,
+            )
+        };
+        let settled = |vars: &[(&str, &str)], state: Option<String>, set_all: bool| {
+            settled_wrapped(vars, state, set_all, false)
         };
 
         assert_eq!(
@@ -461,9 +475,9 @@ mod tests {
         assert_eq!(settled(IN_PANE, None, false), Passthrough::None);
         assert_eq!(settled(PLAIN, None, false), Passthrough::None);
         assert_eq!(
-            settled(MULTIPLEXED, None, false),
+            settled_wrapped(PLAIN, None, false, true),
             Passthrough::WhileVisible,
-            "a tmux asqr cannot ask"
+            "a tmux asqr cannot ask, found by its answer to the query"
         );
     }
 
