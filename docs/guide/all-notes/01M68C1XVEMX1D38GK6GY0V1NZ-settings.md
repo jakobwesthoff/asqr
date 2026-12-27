@@ -4,130 +4,103 @@ tags: [guide/queues]
 site:
   order: 2
 ---
-asqr has four settings. The first time asqr starts, it asks one of them,
-whether it keeps copies of the files a session showed. After that, `,`
-opens the settings pane, where `↑`/`↓` move between the settings and
-`←`/`→` change one, saved at once. asqr keeps them in a file.
+Four settings change how asqr shows a session and what it keeps of it: how diffs
+open, how wide a question gets, where the context stands and whether asqr keeps
+copies of the files you saw. You change them inside asqr, while a session is
+open or while you wait for one.
 
 ## The settings pane
 
-`,` opens the settings pane over the question or over the empty queue. It
-has one row for each setting. The row under the cursor shows its value
-between `‹` and `›`. `↑`/`↓` or `k`/`j` move between the rows, and `←`/`→`
-or `h`/`l` change the value of the row. A change is saved at once and wraps
-around at the ends of the values. `esc`, `q` or `,` close the pane. In a
-field `,` types, and the focused pane takes it.
+Press `,` to open the settings. In a text field `,` types a comma, so press
+`esc` first.
 
 ![The settings pane over a session](../pictures/settings.png)
 
-The text under the dotted rule always explains the row under the cursor:
-what the setting does and what its value means.
+`↑`/`↓` move between the settings, and `←`/`→` change the one under the
+cursor. The text below the dotted line explains the value you see. asqr saves
+each change at once, and `esc` closes the pane.
 
-| Setting | What it does | Values |
+| Setting | What it decides | Values |
 |---|---|---|
-| `Diffs open as` | How a diff shows when you come to it. `s` still switches the diff you look at. | `one column` (default), `side by side` |
-| `Max question width` | The widest a question's text gets. A narrower terminal gets a narrower text. | `80 columns`, `100 columns` (default), `120 columns`, `full width` |
-| `Context` | Where the files, images and diffs that come with a question show. | `beside or below` (default), `always beside`, `always below` |
-| `Keep files` | Whether asqr copies the files a session showed into its archive when you finish it, so a replay can show them later. | `compact copies` (default), `exact copies`, `no copies` |
+| `Diffs open as` | Whether a diff shows removed and added lines below each other or the old and the new version next to each other. | `one column` (default), `side by side` |
+| `Max question width` | How wide the text of a question gets at most. | `80 columns`, `100 columns` (default), `120 columns`, `full width` |
+| `Context` | Where the files, images and diffs of a question show. `beside or below` picks by the shape of your terminal. | `beside or below` (default), `always beside`, `always below` |
+| `Keep files` | Whether asqr keeps a copy of the files a session showed, so that you can look at them again later. | `compact copies` (default), `exact copies`, `no copies` |
 
-What `Keep files` keeps is on the page about
-[keeping files](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md).
+You see the effect of the first three right away. To see a single diff the other
+way, you don't need the setting: `s` switches the diff you look at.
 
-A change applies at once. The question's width and the place of the context
-change from the next draw. The layout diffs open in changes for every
-session, except for a diff you switched with `s`, which keeps its layout. A
-change of `Keep files` applies to the next session you finish.
+`Keep files` applies from the next session you finish. [Keeping
+files](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md) explains
+what each of its values keeps.
 
-After a change the status line says what came of the save:
+> [!NOTE]
+> When asqr cannot save a change, the status line says `cannot save the
+> setting` with the reason. Your choice then holds until you quit asqr.
 
-```
-✔ saved diffs open as: side by side
-✔ saved keep files: compact copies
-✗ cannot save the setting: <reason>; the choice holds until asqr quits
-```
+## The first start
 
-In the second case the choice stays in effect for this run and the file
-does not have it.
-
-## Details
-
-### A setting a flag or a variable holds
-
-`--layout` and `ASQR_LAYOUT` hold the `Context` setting, and `ASQR_KEEP_FILES`
-holds `Keep files`. A held row shows the value in effect, dim, with
-`set by --layout`, `set by ASQR_LAYOUT` or `set by ASQR_KEEP_FILES` beside it,
-and `←`/`→` do nothing there. The text under the rule says what holds the row
-and what to do.
-
-![The settings pane with the Context row held by --layout](../pictures/settings-locked.png)
-
-### The first start
-
-The first time `asqr` or `asqr watch` starts and no settings file exists,
-asqr shows a first-start screen before it reads the queue. It asks how
-`Keep files` is set, writes `settings.toml` with the answer and does not
-ask again.
+The files a session shows are often temporary, and asqr can show them again
+later only if it kept a copy. So it asks you about `Keep files` once, before
+your first session.
 
 ![The first-start screen, which asks whether asqr keeps the files a session showed](../pictures/first-start.png)
 
-The screen has the frame of the queue switcher, titled `First start`. Its
-footer names the file it writes, with `~` for your home folder. Inside are
-the question `Keep copies of the files a session showed you?`, the three
-values of `Keep files` with their explanations, `compact copies` picked and
-marked `◀ default`, the button `[ Save and start ]` and the line `q quits
-without writing; the next start asks again.`
+Press `enter` twice to keep the default, `compact copies`. For another value,
+move to it with `↑`/`↓`, press `enter` to pick it and `enter` again on `[ Save
+and start ]`.
 
-- `↑`/`↓` or `k`/`j` move the cursor.
-- `enter` or `space` on a value picks it, and `enter` then moves the cursor
-  to the button.
-- `enter` on the button writes `keep_files` only, as the pane does, and
-  asqr starts on the queue. The status line then shows `✔ saved keep files:
-  <value>`.
-- `q` and `ctrl-c` quit and write nothing, so the next start asks again.
-- Every other key does nothing, and a paste goes nowhere.
+`q` quits without saving, and the next start asks again. Whatever you choose,
+you can change it later in the settings pane.
 
-A save that fails shows the red notice of the pane. The value holds for
-this run, no file is written, and the next start asks again. Sessions that
-arrive while the screen is up show after you answer, without a bell or
-notification. A terminal smaller than 60 columns by 15 rows shows the
-message that asqr needs at least that size instead of the screen.
+## A setting a flag or a variable holds
 
-The screen is skipped, and nothing is written, when a settings file exists,
-whatever it holds, when `ASQR_KEEP_FILES` is set, on a platform without a
-config directory, and for `asqr replay` and every other command. Only
-`asqr`, `asqr watch` and the terminal form of `asqr replay` read the
-settings file.
+If `←`/`→` do nothing on a row, look at the text beside its value, such as `set
+by --layout`. You started asqr with a flag, or your shell sets a variable, and
+that wins over the setting.
 
-### The settings file
+![The settings pane with the Context row held by --layout](../pictures/settings-locked.png)
 
-asqr keeps the settings in `settings.toml` in the platform's config
-directory: `~/Library/Application Support/asqr/settings.toml` on macOS and
-`$XDG_CONFIG_HOME/asqr/settings.toml` on Linux, usually
-`~/.config/asqr/settings.toml`. The frame of the pane names the file on its
-bottom edge, and `asqr paths` names it too. It is a TOML file, and every
-key may be left out:
+Two settings can be held this way:
 
-| Key | Values | Default |
+- `Context`, by the flag `--layout` or the variable `ASQR_LAYOUT`.
+- `Keep files`, by the variable `ASQR_KEEP_FILES`.
+
+To choose in the pane again, start asqr without the flag, or remove the variable
+from your shell setup and start asqr again.
+
+## The settings file
+
+You can also edit the settings by hand. They are in `settings.toml`, and the
+bottom edge of the settings pane shows its path:
+
+- macOS: `~/Library/Application Support/asqr/settings.toml`
+- Linux: `~/.config/asqr/settings.toml`, or `asqr/settings.toml` in
+  `$XDG_CONFIG_HOME` where you set it
+
+A file with every default looks like this:
+
+```toml
+diff_layout = "unified"
+max_question_width = 100
+context = "auto"
+keep_files = "compact"
+```
+
+You can leave out any key, and its default applies.
+
+| Key | In the pane | Values |
 |---|---|---|
-| `diff_layout` | `"unified"`, `"side-by-side"` | `"unified"` |
-| `max_question_width` | `80`, `100`, `120`, `"full"` | `100` |
-| `context` | `"auto"`, `"beside"`, `"below"` | `"auto"` |
-| `keep_files` | `"compact"`, `"exact"`, `"off"` | `"compact"` |
+| `diff_layout` | `Diffs open as` | `"unified"`, `"side-by-side"` |
+| `max_question_width` | `Max question width` | `80`, `100`, `120`, `"full"` |
+| `context` | `Context` | `"auto"`, `"beside"`, `"below"` |
+| `keep_files` | `Keep files` | `"compact"`, `"exact"`, `"off"` |
 
-A flag wins over a variable, a variable over the file and the file over the
-default. `context` has a flag and a variable, `--layout` and `ASQR_LAYOUT`.
-`keep_files` has a variable, `ASQR_KEEP_FILES`. The other two settings have
-neither.
+asqr reads the file when it starts, so start it again after an edit. A change in
+the pane replaces only the value of that setting. Your comments and other
+changes stay.
 
-The pane writes only the key it changes. It reads the file again before
-each write, so a change you made in an editor stays, and the file keeps its
-comments and the keys asqr does not know. asqr never writes over a file it
-cannot parse, or one nobody may write to.
-
-A file that is not there gives every default and no warning, and at the
-start of `asqr` and `asqr watch` it brings up the first-start screen. A file
-asqr cannot read, or cannot parse, gives every default, with a warning in
-the log. The status line shows the warning when asqr starts, unless a notice
-shows already. A key with a value that is none of the listed ones costs only
-that setting, which takes its default. A key asqr does not know, a table
-too, is ignored, and a warning in the log names it.
+If the file has a mistake, asqr still starts and the status line tells you. A
+wrong value costs only that setting, which takes its default. When asqr cannot
+read the file as TOML at all, every setting takes its default, and asqr leaves
+the file as it is until you repair it.

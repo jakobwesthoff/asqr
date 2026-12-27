@@ -4,55 +4,81 @@ tags: [guide/agents]
 site:
   order: 3
 ---
-asqr ships a skill that teaches your agent how to ask you through asqr.
-Your agent reads it from asqr itself, so in most cases nothing needs
-installing. This page says what the skill holds, how to install it as a
-file, and where agents other than Claude Code keep skills.
+The skill is a text that teaches an agent how to ask you through asqr: how to
+write the questions, how to wait for you, and what to do with your answers.
+It is part of asqr, so for most agents you have nothing to install. This page
+says what to do when an agent does not find the skill, and how to install it
+as a file.
 
-## What the skill is
+## Point your agent to the skill
 
-The skill teaches an agent the session format, the waiting pattern, the
-exit codes and what to do about each of them. It is built into the binary:
-`asqr skill` prints the core of the skill that matches the asqr that runs,
-and `asqr skill <part>` prints one of its parts, `context`, `withdrawing`
-or `patterns`. An agent you tell to use asqr can read the skill from the
-binary, so installing it is possible but mostly not needed.
+Tell your agent to use asqr, and it can find the skill through `asqr --help`,
+which tells agents to run `asqr skill`. This works with any agent that can
+run shell commands and write files. If yours does not find its way, name the
+command:
 
-The skill tells an agent to use asqr only when you explicitly ask it to,
-for example "ask me through asqr". Without such a request an agent asks
-the way it normally does.
+> Run `asqr skill`, read all of its output, and then ask me the open
+> questions through asqr.
 
-`asqr --help` tells agents to read the skill first. Where agents tend to go
-wrong, asqr adds a line that starts with `hint:` after its output, and the
-skill tells them to follow it.
+`asqr skill` always prints the skill that matches the asqr you run, so there
+is nothing to update separately.
 
-## Installing the skill as a file
+The skill also sets a limit: an agent uses asqr only when you ask for it.
+[What your agent can ask
+you](01M68C6WV57K25ZD05875QJY73-what-your-agent-can-ask-you.md) shows how to
+ask.
 
-To give Claude Code a copy of the skill, run this in your project:
+## Install the skill as a file
+
+Many agents load skills from a directory of their own. If you want the asqr
+skill there with your other skills, let asqr write it. For Claude Code, run
+this in your project:
 
 ```sh
 asqr skill --install .claude/skills
 ```
 
-It writes `asqr/SKILL.md` and its parts in `asqr/references/` under the
-skills directory you name. `.claude/skills` in a project and
-`~/.claude/skills` for every project are skills directories of Claude Code.
-Running the install again replaces the copy, parts included.
+This creates `.claude/skills/asqr`, for this project only. To have the skill
+in all your projects, install it into your home directory:
 
-An installed copy stays as it is when asqr is updated. `asqr ask` and
-`asqr validate` print a hint when they find a copy older than asqr: it
-tells your agent to read the current skill with `asqr skill` and to ask you
-whether to update the copy.
+```sh
+asqr skill --install ~/.claude/skills
+```
 
-## Other agents
+> [!IMPORTANT]
+> An installed copy does not change when you update asqr. Run the same
+> command again to replace it. If you forget, `asqr ask` tells your agent
+> that the copy is older than asqr and that it should ask you whether to
+> update it.
 
-asqr looks for installed copies of the skill in the skills directories of
-Claude Code, Codex, Gemini CLI, GitHub Copilot and Cursor: `.agents/skills`,
-`.claude/skills`, `.gemini/skills`, `.github/skills`, `.cursor/skills` and
-`.codex/skills` in the project, searched up to the git root, and
-`~/.agents/skills`, `~/.claude/skills`, `~/.gemini/skills`,
-`~/.copilot/skills`, `~/.cursor/skills` and `~/.codex/skills` in your home
-directory. Where `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `COPILOT_HOME` or
-`GEMINI_CLI_HOME` holds an absolute path, asqr searches the skills
-directories below it too. `asqr skill --install <directory>` writes the
-skill under the directory you name.
+## Directories of other agents
+
+For another agent, give `--install` the directory where that agent looks for
+skills. These are some of them:
+
+| Agent | In a project | For all projects |
+|---|---|---|
+| Claude Code | `.claude/skills` | `~/.claude/skills` |
+| Codex | `.agents/skills` | `~/.agents/skills` |
+| Cursor | `.cursor/skills` | `~/.cursor/skills` |
+| Gemini CLI | `.gemini/skills` | `~/.gemini/skills` |
+| GitHub Copilot | `.github/skills` | `~/.copilot/skills` |
+
+Cursor, Gemini CLI and GitHub Copilot read `.agents/skills` and
+`~/.agents/skills` as well. If you use several of these agents, one copy
+there serves all of them except Claude Code.
+
+If your agent is not in the table, look up its skills directory in its
+documentation. If it has none, tell it to run `asqr skill`, as shown above.
+
+> [!NOTE]
+> If you moved your agent's directory with a variable such as
+> `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, install into the `skills` directory
+> below it, for example `"$CLAUDE_CONFIG_DIR/skills"`.
+
+## Scripts
+
+A script needs no skill. It writes a session file and runs the same commands
+as an agent. [How an agent
+asks](01M68C6WTNJGM2A5WY0C3EYKRT-how-an-agent-asks.md#asking-from-a-script)
+has an example.

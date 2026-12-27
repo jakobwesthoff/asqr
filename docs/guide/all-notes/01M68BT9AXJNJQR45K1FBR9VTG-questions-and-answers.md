@@ -4,137 +4,134 @@ tags: [guide/answer]
 site:
   order: 5
 ---
-A session holds questions of four kinds. This page shows each of them, and how
-defaults, your own answers and notes work.
+Your agent can ask in different ways: pick one option, pick several, or type
+an answer. This page shows how to answer each kind, how to change your mind,
+and how to work in the text fields.
 
-A question opens with the cursor on your answer, or on the default while you
-have not touched it, so `enter` right away keeps it. A multiple choice with
-several options selected opens on the first of them, an own answer you picked
-opens with its field taking the keys, and a question without an answer opens on
-its first row.
+The dim line under a question tells you which kind you have in front of you:
+
+| The line reads | What you do |
+|---|---|
+| "pick one" | [Pick one option](#single-choice) |
+| "pick any", "pick up to 3 items" and the like | [Pick several options](#multiple-choice) |
+| "type your answer" | [Type a text](#typed-answer) |
+| "nothing to answer" | [Read, and go on](#info-item) |
+
+You can come back to any question until you submit. The cursor then stands on
+the answer you gave, so `enter` keeps it and goes on.
 
 ## Single choice
 
-You pick one option. `enter` picks the option under the cursor and moves
-on to the next question. A digit from `1` to `9` picks that option and
-moves on. `enter` on the option that is already picked keeps it picked.
+Move to the option you want and press `enter`. asqr picks it and goes on to
+the next question. Pressing the option's digit, `1` to `9`, does the same in
+one step.
 
 ![A single choice with the second option picked, after going back to the question](../pictures/single-picked.png)
 
-`backspace` on the picked option's row clears the pick, a default
-included. On any other row it does nothing, so moving around never clears
-a pick.
+To change your answer, go back and pick another option. To give no answer
+after all, press `backspace` on the picked option. This also clears a default
+you do not want to send.
 
 ## Multiple choice
 
-You pick any number of options. A question can set a target range, which the
-hint under it names: "pick between 2 and 3 items", "pick at least 2 items",
-"pick up to 3 items" or "pick 2 items". Without a range it reads "pick any".
-`space` toggles the option under the cursor, a digit toggles that option, and
-`enter` moves on.
-
-The range is a target, and asqr refuses no pick. Once you picked an option, the
-hint counts your picks, as in "pick up to 3 items · 4 picked", green within the
-range and yellow outside it. Your own answer is not counted. A selection outside
-the range goes to your agent like any other.
+Check every option you want with `space` or its digit, and press `enter` when
+you are done. `space` on a checked option clears it again.
 
 ![A multiple choice with its default option checked and a second option toggled](../pictures/multi-default.png)
 
-An option marked `◀ default` is the asker's recommendation. It is checked
-from the start, and a default you have not touched counts as answered.
+Your agent can say how many options it hopes for, such as "pick up to 3
+items". asqr then counts your picks next to it, green within that range and
+yellow outside. This is only a hint: you can pick more or fewer, and your
+agent gets what you picked.
 
 ## Your own answer
 
-A question can allow an answer of your own. It is the last row, which
-starts with `✎`. As soon as the cursor lands on it, every key that
-produces text types into it. The mark in front of the row shows whether
-your text counts. In a multiple choice it counts once it has text. In a
-single choice `enter` picks it, and emptying the text is how you take
-the pick back.
+When none of the options fits, look for a last row marked `✎`. Not every
+question has one. Move there and type.
 
 ![Typing an own answer on the last row of a multiple choice](../pictures/own-answer.png)
 
-`esc` leaves the field and the cursor stays on the row. After that the
-keys act as on any other row, so `n`, `q` and the rest are commands
-again.
+- In a multiple choice, your text goes to your agent along with the options you
+  checked.
+- In a single choice, it takes the place of an option. When an option is
+  already picked, a default included, press `enter` in the field so that your
+  text counts instead.
+
+The mark in front of the row, `(•)` or `[x]`, shows that your text counts. To
+take the answer back, delete the text.
+
+> [!TIP]
+> When the question has no such row, write what you want in a
+> [note](#notes).
 
 ## Typed answer
 
-A text question is one field that has the keys as soon as you reach it.
-`enter` moves on. When the question sets a length, a counter at the right
-edge shows how many characters you typed. The number after the slash is
-the end of the target range the asker set. For a target of 40 to 120
-characters and a warning limit of 140, the counter reads `61/120` within
-the target, `130/120 !` above it and `150/120 !!` above the warning
-limit. A line break counts as one character. asqr never refuses
-input because of the length.
+Some questions ask for a text. The cursor is in the field already, so type and
+press `enter` to go on.
 
 ![A text question whose length counter shows the answer is inside the target range](../pictures/text-counter.png)
 
+When your agent hopes for a certain length, a counter shows how many
+characters you have typed. `61/120` means 61 characters of the 120 it wants at
+most. Above that the counter shows `!`, and `!!` once you pass a second, higher
+limit your agent set. You can send a longer text all the same.
+
 ## Info item
 
-An info item shows a text and its context and asks nothing. Its hint reads
-"nothing to answer", and it has one row, `next`, where `enter` moves on.
-You can still write a note on it.
+Sometimes your agent wants you to know something before you go on, and asks
+nothing. Read it and press `enter`.
 
 ![An info item, which shows a text and takes only a note](../pictures/info-item.png)
 
+If you want to reply, write a note.
+
 ## Notes
 
-`n` writes a note on the question you are on. The note shows on the
-`Notes:` line under the options, and `enter` or `esc` finish it. Every
-question and every info item takes one note, and the note goes to the
-agent with your answers.
+A note tells your agent what the answer alone cannot: a condition, a doubt, or
+why you skipped the question. Press `n`, type, and finish with `enter` or
+`esc`. In a text field, press `esc` first, as `n` types a letter there.
 
 ![A note typed on a question](../pictures/note-open.png)
 
+Every question and every info item takes one note. A note does not count as an
+answer, so a question with only a note goes to your agent as skipped, together
+with the note.
+
 ## Typing in fields
 
-- `ctrl-j` adds a line. Every field takes several lines.
-- `ctrl-g` opens the field in your editor, the program `VISUAL` names, or
-  else `EDITOR`. While the editor runs, asqr does nothing else and ignores
-  SIGINT. SIGTERM and SIGHUP quit asqr after the editor has ended.
-- A paste goes in as a whole at the cursor, and a line break in it never
-  picks, submits or rejects.
-- `←` at the start of the text goes to the previous question and `→` at
-  its end goes to the next one, so you can leave a field sideways without
-  `esc`. `↑` leaves a field from its first row and `↓` from its last.
-- Every edit is saved to a draft as you go. `q` leaves asqr and the draft
-  keeps your answers.
+Own answers, typed answers and notes all work the same way while you type:
 
-The texts of a session, which are the intro, the question, the option labels and
-their descriptions, are Markdown. asqr renders headings, emphasis, lists, task
-lists, quotes, tables, links and code blocks, which are highlighted when the
-fence names a language. A link written as a reference shows like an inline one.
-A footnote reference shows its number dimmed in square brackets, such as `[1]`,
-and the footnotes show at the end of the text, in the order they are referenced,
-each starting with its number. A footnote nothing references does not show.
-Quotes and lists nested so deep that a line would keep little room for its text
-stop indenting further.
+- `ctrl-j` starts a new line, as `enter` finishes the field.
+- `esc` stops typing, so that keys such as `n` and `q` are commands again.
+- Pasted text goes in as a whole. A line break in it does not submit anything.
+
+For a longer text, press `ctrl-g` to write it in your editor. asqr waits until
+you close the editor and then puts the text into the field.
+
+> [!TIP]
+> asqr opens the editor set in the variable `VISUAL`, or else in `EDITOR`. A
+> graphical editor has to wait until you close the file. For VS Code, set
+> `VISUAL="code -w"`.
+
+asqr saves what you type as you go, so you can quit and continue later.
+[Keys](01M68AZYKWFPJAHTFZ0JPNNAK7-keys.md#in-a-field) lists every key for
+moving and deleting in a field.
 
 ## Callouts
 
-A quote whose first line is `[!` and a type in square brackets shows as a
-callout: a bar `┃` on every line, and on its first line a symbol and a
-bold title. The five kinds of GitHub's alerts each have a colour:
+Your agent can set off a part of its text that you should not miss, such as a
+warning. Such a callout has a bar at its left, and its symbol and colour tell
+you the kind:
 
-| Marker | Symbol | Colour | Title |
+| Kind | Symbol | Colour | Your agent writes |
 |---|---|---|---|
-| `[!NOTE]` | `●` | blue | Note |
-| `[!TIP]` | `◆` | green | Tip |
-| `[!IMPORTANT]` | `■` | magenta | Important |
-| `[!WARNING]` | `▲` | yellow | Warning |
-| `[!CAUTION]` | `✕` | red | Caution |
+| Note | `●` | blue | `> [!NOTE]` |
+| Tip | `◆` | green | `> [!TIP]` |
+| Important | `■` | magenta | `> [!IMPORTANT]` |
+| Warning | `▲` | yellow | `> [!WARNING]` |
+| Caution | `✕` | red | `> [!CAUTION]` |
 
-- Any other type, such as `[!FOO]`, is a neutral callout with `○` and the
-  type as its title, in the text colour. The letter case of the type does
-  not matter.
-- Text after the marker on the same line is the title in place of the
-  kind's name.
-- A callout works wherever asqr renders Markdown: the intro, a question's
-  text, an option's label and description, a caption and a Markdown entry.
-- A marker with text glued to it, such as `> [!NOTE]text`, stays a plain
-  quote.
-- With `NO_COLOR` set, the bars are dim and the title is bold.
-
-[Every key](01M68AZYKWFPJAHTFZ0JPNNAK7-keys.md) is listed on one page.
+Your agent can also give a callout a title of its own, which then stands in
+place of the kind. [What your agent can ask
+you](01M68C6WV57K25ZD05875QJY73-what-your-agent-can-ask-you.md#warnings-in-a-question)
+shows a question with callouts.

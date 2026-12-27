@@ -6,158 +6,211 @@ site:
   label: Reference
   order: 5
 ---
-Every key of asqr, by place. Inside asqr, `?` shows the keys that work
-where the cursor is.
+Look up here what a key does. The keys are sorted by where you are in asqr: on
+a question, in a text field, on the review tab, in the context pane or in one of
+the lists. [Answering a session](01M6916HYT9Z4N422AX47A8JQH-answering-a-session.md)
+introduces the few keys you need for most sessions.
+
+> [!TIP]
+> You don't need this page while asqr runs: `?` shows the keys that work where
+> you are. In a text field, press `esc` first.
 
 ## Keys on a question
 
-These keys work on the rows of a question and its options.
+These keys work while the cursor is on a question or one of its options. When
+the cursor is in a text field, letters and digits go into the text instead, and
+`esc` brings these keys back.
 
 | Key | What it does |
 |---|---|
-| `↑`/`↓`, `k`/`j` | Move between the rows. An option too big for the screen scrolls first. On the first and the last row they scroll through the lines above or below the row before the cursor moves on. |
+| `↑`/`↓`, `k`/`j` | Move between the rows. Where a question or an option is taller than the screen, they scroll through it first. |
 | `←`/`→`, `h`/`l` | Go to the previous and the next question. The review tab is the last one. |
-| `enter` | In a single choice, picks the option and moves on to the next question. In a multiple choice and on an info item, moves on. |
+| `enter` | In a single choice, picks the option and moves on. In a multiple choice and on an info item, moves on. After the last question comes the review tab. |
 | `space` | In a multiple choice, toggles the option. |
 | `1`-`9` | In a single choice, picks that option and moves on. In a multiple choice, toggles it. |
-| `backspace` | In a single choice, on the picked option's row, clears the pick, a default included. On any other row it does nothing. |
-| `n` | Edits the question's note in its line. |
+| `backspace` | In a single choice, clears the pick when the cursor is on the picked option. This works for a default too. |
+| `n` | Opens the note on the question. |
 | `L` | Opens the list of waiting sessions. |
 | `w` | Opens the queue switcher. |
 | `,` | Opens the settings pane. |
 | `i` | Shows the whole intro of the session. |
-| `o`, `z`, `s` | `o` opens the entry shown in the app your system has for its file type. `z` shows the context pane full screen. `s` shows a diff side by side or in one column. |
+| `o`, `z`, `s` | `o` opens the context in the app your system has for its file type. `z` shows it full screen. `s` switches a diff between side by side and one column. |
 | `tab`, `shift-tab` | Move into the context pane. `tab`, `shift-tab`, `esc` or `q` move back out. |
-| `pgup`/`pgdn` | Scroll the context pane by a page less 2 lines, also while you type in a field, as long as a pane shows. |
-| `ctrl-u`/`ctrl-d` | Scroll the context pane by half a page, also while you type in a field, as long as a pane shows. Without a pane, in a field, `ctrl-u` undoes and `ctrl-d` deletes. |
+| `pgup`/`pgdn` | Scroll the context pane by a page, also while you type in a field. |
+| `ctrl-u`/`ctrl-d` | Scroll the context pane by half a page, also while you type in a field. |
 | `q`, `ctrl-c` | Quit asqr and keep your answers as a draft. In the context pane `q` goes back instead. |
 | `?` | Shows the help. |
 
-- A question opens with the cursor on its answer: on the selected option, an
-  untouched default included, and on the first of them where a multiple choice
-  has several. Where your own answer is the pick, the cursor is on it and its
-  field has the keys. Else it is on the first row.
-- In a multiple choice, a pick beyond `max` goes through, and the count under
-  the question turns yellow.
-- `enter` on the last question moves on to the review tab.
-- `enter` on the option that is already picked keeps it picked.
-- Inside a field, every key that produces text types, so `n`, `q` and
-  the others type there until you press `esc`.
+[Questions and answers](01M68BT9AXJNJQR45K1FBR9VTG-questions-and-answers.md)
+explains how each kind of question is answered. While no session waits, `w`,
+`,`, `q` and `ctrl-c` work.
 
-The pages that explain these keys: [answering a
-session](01M6916HYT9Z4N422AX47A8JQH-answering-a-session.md) has the common ones,
-`i` is on [the screen](01M68BT9AJHW7WX304EQKGBGF6-the-screen.md), `n`, `space`,
-the digits and `backspace` are on [questions and
-answers](01M68BT9AXJNJQR45K1FBR9VTG-questions-and-answers.md), `tab`, `o`, `z`
-and `s` are on [context: files, diffs and
-images](01M68BT9B5R7ASMVGW9SHK8MB2-context-files-diffs-and-images.md) and [the
-context pane in
-detail](01M68BT9BDTGM96WSRXRSYFZKY-the-context-pane-in-detail.md), `pgup`/`pgdn`
-and `ctrl-u`/`ctrl-d` are on the same page under [scrolling from the
-question](01M68BT9BDTGM96WSRXRSYFZKY-the-context-pane-in-detail.md#scrolling-from-the-question),
-`L` and `w` are on
-[queues](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md)
-and `,` is on [settings](01M68C1XVEMX1D38GK6GY0V1NZ-settings.md).
+## In a field
+
+Your own answer, a text answer, a note, the note to the asker and the reason for
+rejecting are text fields. All but the note on a question take your typing as
+soon as the cursor lands on them. You open that note with `n`.
+
+These keys leave the field or act on it as a whole:
+
+| Key | What it does |
+|---|---|
+| `enter` | Moves on from your own answer or a text answer, as from an option, and closes the note on a question. On the review tab it [submits or rejects](#on-the-review-tab). |
+| `esc` | Leaves the field without moving on. |
+| `ctrl-j` | Adds a line. |
+| `ctrl-g` | Opens the text in your editor. |
+| `←` at the start, `→` at the end of the text | Go to the previous and the next question. |
+| `↑` on the first row, `↓` on the last row | Leave the field for the row above or below. |
+
+The arrow keys never leave the note on a question. `enter` and `esc` do.
+
+These move the text cursor:
+
+| Key | Where it goes |
+|---|---|
+| `←`/`→`, `ctrl-b`/`ctrl-f` | One character back or forward |
+| `ctrl-←`/`ctrl-→`, `alt-b`/`alt-f` | One word back or forward |
+| `home`/`end`, `ctrl-a`/`ctrl-e` | The start or the end of the line |
+| `↑`/`↓`, `ctrl-p`/`ctrl-n` | One row up or down |
+| `alt-[`/`alt-]`, `alt-p`/`alt-n` | The previous or the next paragraph |
+| `alt-<`/`alt->`, `ctrl-alt-p`/`ctrl-alt-n` | The first or the last line |
+
+These change the text:
+
+| Key | What it does |
+|---|---|
+| `backspace`, `ctrl-h` | Delete the character before the cursor. |
+| `delete`, `ctrl-d` | Delete the character under the cursor. |
+| `ctrl-w`, `alt-h`, `alt-backspace` | Delete the word before the cursor. |
+| `alt-d`, `alt-delete` | Delete the word after the cursor. |
+| `ctrl-k` | Deletes the rest of the line. |
+| `ctrl-y` | Puts back what the last word or line deletion took. |
+| `ctrl-u` | Undoes an edit. |
+| `ctrl-r` | Redoes it. |
+
+> [!NOTE]
+> While a context pane shows, `ctrl-u` and `ctrl-d` scroll the pane, so they
+> neither undo nor delete.
 
 ## On the review tab
 
-- `enter` on `[ Submit ]` submits the session.
-- `enter` in the note to the asker submits the session with that note.
-- `enter` in the reason field rejects the session with that reason.
-- `enter` on a question in the list moves to that question.
+The review tab lists your answers and sends them. What `enter` does depends on
+the row the cursor is on:
+
+| Row | What `enter` does |
+|---|---|
+| `[ Submit ]` | Submits the session. |
+| The note to the asker | Submits the session with that note. |
+| The reason for rejecting | Rejects the session with that reason. |
+| A question in the list | Goes to that question. |
+
+[Review, submit and come back
+later](01M68BT9BMFVCVEAACWR03B827-review-submit-and-come-back-later.md) explains
+what happens to your answers then.
 
 ## In the context pane
 
-`tab` or `shift-tab` moves the focus into the pane wherever one shows,
-also from a field. A focused pane takes every key:
+To scroll a file or a diff line by line, move into the context pane with `tab`.
+The pane then takes every key until you go back:
 
 | Key | What it does |
 |---|---|
 | `↑`/`↓`, `k`/`j` | Scroll by a line. |
-| `←`/`→`, `h`/`l` | Scroll by 4 columns where the entry's lines are cut at the pane's edge. |
-| `pgup`/`pgdn` | Scroll by a page less 2 lines. |
+| `←`/`→`, `h`/`l` | Scroll sideways where lines are cut at the pane's edge. |
+| `pgup`/`pgdn` | Scroll by a page. |
 | `ctrl-u`/`ctrl-d` | Scroll by half a page. |
 | `g`/`G`, `home`/`end` | Go to the top and to the bottom. |
-| `z`, `o`, `s`, `?` | Act as they do on a question. |
+| `z`, `o`, `s`, `?` | Do the same as on a question. |
+| `tab`, `shift-tab`, `esc`, `q` | Go back to where you were. |
 | `ctrl-c` | Quits asqr. |
-| `tab`, `shift-tab`, `esc`, `q` | Give the focus back to where it was. |
 
-Every other key does nothing there, so a word typed after `tab` never
-quits asqr.
+The full-screen view, which `z` opens, has the same keys. There `z` goes back
+too. [The context pane in
+detail](01M68BT9BDTGM96WSRXRSYFZKY-the-context-pane-in-detail.md) shows both.
 
-## In the full-screen view
+## In the session list
 
-`z` shows the pane's entry over the question. The view takes every key
-as the focused pane does, so `enter`, the digits and `n` cannot reach
-the question behind it. `z`, `esc`, `tab` and `q` leave it.
+`L` lists the sessions waiting in your queue.
 
-## In the help, the intro, the lists and the settings
+| Key | What it does |
+|---|---|
+| `↑`/`↓`, `k`/`j` | Move between the sessions. |
+| `enter` | Opens the session under the cursor. |
+| `esc`, `L` | Close the list. |
+| `q`, `ctrl-c` | Quit asqr. |
 
-- The help closes on any key.
-- The whole intro (`i`) scrolls with `↑`/`↓` and `k`/`j` by line,
-  `pgup`/`pgdn` by a page less 2 lines, `ctrl-u`/`ctrl-d` by half a page
-  and `g`/`G` or `home`/`end` to the ends. `esc`, `q` and `i` close it,
-  `ctrl-c` quits asqr, and every other key does nothing.
-- The session list (`L`): `↑`/`↓` or `k`/`j` move, `enter` switches to
-  the session, `esc` or `L` close the list and `q` quits asqr. Its key bar
-  reads `↑/↓  move   enter  open   esc  close`.
-- The queue switcher (`w`): `↑`/`↓` or `k`/`j` move, `enter` switches to the
-  queue under the cursor, `backspace` deletes or hides it after a question,
-  `esc`, `q` and `w` close it and `ctrl-c` quits. On the new-queue row, letters,
-  digits, `-`, `_` and `.` type, `backspace` removes the last character and
-  `esc` stops typing.
-- The settings pane (`,`): `↑`/`↓` or `k`/`j` move, `←`/`→` or `h`/`l`
-  change the value and save it at once, `esc`, `q` and `,` close it and
-  `ctrl-c` quits asqr.
+## In the queue switcher and the start picker
 
-## At the start
+`w` opens the queue switcher. The start picker is the same list, which asqr can
+show before it starts. [Queues](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md)
+explains both.
 
-The [first-start screen](01M68C1XVEMX1D38GK6GY0V1NZ-settings.md): `↑`/`↓`
-or `k`/`j` move, `enter` or `space` on a value picks it, and `enter` then
-moves to the button. `enter` on `[ Save and start ]` writes the setting and
-starts asqr. `q` and `ctrl-c` quit and write nothing. Every other key does
-nothing, and a paste goes nowhere.
+| Key | What it does |
+|---|---|
+| `↑`/`↓`, `k`/`j` | Move between the queues. |
+| `enter` | Watches the queue under the cursor. |
+| `backspace` | Deletes a queue that holds nothing or hides one with history, after a question. `enter` or `y` confirms, any other key keeps the queue. |
+| `esc`, `q`, `w` | Close the switcher. In the start picker `q` quits asqr, and `esc` and `w` do nothing. |
+| `ctrl-c` | Quits asqr. |
 
-The [start
-picker](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md): `↑`/`↓`
-move, `enter` watches the queue under the cursor, `backspace` deletes or hides
-it after a question, and `q` and `ctrl-c` quit. On the new-queue row `q` types,
-and `esc` stops typing there and does nothing elsewhere.
+`backspace` leaves some queues alone: `default`, the one you watch, one given by
+`--dir` and one in which sessions wait.
+
+The last row makes a new queue, and there you type its name:
+
+| Key | What it does |
+|---|---|
+| letters, digits, `-`, `_`, `.` | Go into the name. |
+| `backspace` | Removes the last character. |
+| `enter` | Watches the queue of that name. |
+| `esc` | Stops typing, so the keys of the list work again. |
+| `↑` | Goes back to the queues. |
+
+## In the settings
+
+`,` opens the [settings pane](01M68C1XVEMX1D38GK6GY0V1NZ-settings.md).
+
+| Key | What it does |
+|---|---|
+| `↑`/`↓`, `k`/`j` | Move between the settings. |
+| `←`/`→`, `h`/`l` | Change the value and save it at once. |
+| `esc`, `q`, `,` | Close the pane. |
+| `ctrl-c` | Quits asqr. |
+
+The first time asqr starts, it asks for one setting on a screen of its own:
+
+| Key | What it does |
+|---|---|
+| `↑`/`↓`, `k`/`j` | Move between the values and the button. |
+| `enter`, `space` | On a value, pick it. `enter` then moves to the button. |
+| `enter` on `[ Save and start ]` | Saves the setting and starts asqr. |
+| `q`, `ctrl-c` | Quit without saving. The next start asks again. |
+
+## In the intro and the help
+
+`?` shows the help, and any key closes it. Any key also closes the dialog that
+reports an invalid session. `i` shows the whole intro of a
+session, which can be longer than its frame, so it has keys of its own:
+
+| Key | What it does |
+|---|---|
+| `↑`/`↓`, `k`/`j` | Scroll by a line. |
+| `pgup`/`pgdn` | Scroll by a page. |
+| `ctrl-u`/`ctrl-d` | Scroll by half a page. |
+| `g`/`G`, `home`/`end` | Go to the top and to the bottom. |
+| `esc`, `q`, `i` | Close the intro. |
+| `ctrl-c` | Quits asqr. |
 
 ## In a replay
 
-A
-[replay](01M68KBBY1Y1YB4YFQ8WC37QP5-history-and-replay-look-at-what-you-answered.md)
-shows a finished session, so most keys that change something do nothing.
+[A replay](01M68KBBY1Y1YB4YFQ8WC37QP5-history-and-replay-look-at-what-you-answered.md)
+shows a finished session again without changing it. You move through it with the
+keys you know, and the keys that would change something do nothing.
 
-- `space`, `1` to `9`, `n`, `backspace`, `L`, `w`, `,`, `ctrl-g`, typing and
-  paste do nothing. No key saves a draft or sends a result.
-- `enter` moves to the next question and, from the last, to `Result`.
-- `d`, from the question or from the pane, opens the details of the file
-  the entry shows. Any key closes them.
-- The movement keys, `tab`, `o`, `z`, `s`, `i`, `?`, `q` and `ctrl-c` keep
-  their meaning.
-
-## In a field
-
-The own-answer row, a text answer, a note, the session note and the
-reject reason are fields. A field takes the keys as soon as the cursor
-lands on it.
-
-- `esc` leaves the field and the cursor stays. `enter` picks the own
-  answer and moves on, as on an option.
-- `ctrl-j` adds a line.
-- `ctrl-g` opens the field in your editor.
-- `←`/`→` and `ctrl-b`/`ctrl-f` move by a character. `ctrl-←`/`ctrl-→`
-  and `alt-b`/`alt-f` move by a word. `home`/`end` and `ctrl-a`/`ctrl-e`
-  move to the start and the end of the line.
-- `↑`/`↓` and `ctrl-p`/`ctrl-n` move by a row of the field as shown. A
-  field is left with `↑` only from its first row and with `↓` only from
-  its last row.
-- `backspace` and `ctrl-h` delete the character before the cursor,
-  `delete` and `ctrl-d` the one under it. `ctrl-w`, `alt-h` and
-  `alt-backspace` delete the word before it, `alt-d` and `alt-delete`
-  the word after it, `ctrl-k` the rest of the line. `ctrl-y` puts back
-  what the last word or line deletion took.
-- `ctrl-u` undoes an edit and `ctrl-r` redoes it.
-- There is no selection: `shift` with a move only moves.
+| Key | What it does |
+|---|---|
+| `↑`/`↓`, `k`/`j`, `←`/`→`, `h`/`l` | Move between rows and questions. |
+| `enter` | Goes to the next question, and from the last one to the `Result` tab. On a question listed there, goes to that question. |
+| `d` | Shows details of the file on screen, such as its original path. Any key closes them. |
+| `tab`, `pgup`/`pgdn`, `ctrl-u`/`ctrl-d`, `o`, `z`, `s`, `i`, `?`, `q`, `ctrl-c` | Do the same as on a question. |
+| `space`, `1`-`9`, `n`, `backspace`, `L`, `w`, `,`, `ctrl-g` | Do nothing. |

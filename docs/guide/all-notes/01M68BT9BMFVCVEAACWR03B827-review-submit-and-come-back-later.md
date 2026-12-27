@@ -4,117 +4,114 @@ tags: [guide/answer]
 site:
   order: 3
 ---
-The last tab of a session is the review. Before you send, it shows every
-answer, and you can add a note for your agent or reject the session with a
-reason. This page also says what happens when you leave a session for
-later, and when the asker takes it back or replaces it.
+Nothing goes to your agent until you submit. This page shows how to check
+your answers and send them, how to turn a session down, and how to stop in
+the middle and go on later. The last sections explain what you see when a
+session changes or goes away without you.
 
-## The review tab
+## Check your answers
 
-The review lists every question with its answer on one line, dim. A
-single or multiple choice shows the labels of the chosen options. Your
-own text and a typed answer show in quotes, with a line break shown as
-`⏎`. `(default)` follows a default you did not touch, `-` stands for a
-skipped question, and `+note` says the question has a note. Under the
-list, the counts of answered, skipped and defaulted questions. Info items
-are not counted.
+The last tab, `✔ Review`, shows all your answers in one list. You reach it
+with `→` from the last question.
 
 ![The review tab of an answered session: every answer on a line, the counts and the submit button](../pictures/review.png)
 
-`enter` on a question in the list moves to that question. The review
-tab opens with the cursor on `[ Submit ]`, and the keys are commands
-there.
+Next to each question stands your answer, and some have a mark:
 
-## Submit or reject
+- Text in quotes is what you typed.
+- `(default)` is the recommendation of your agent, which you left as it
+  was.
+- `-` is a question you skipped.
+- `+note` means that you wrote a note on the question.
 
-- `[ Submit ]`: `enter` submits the session.
-- **Note to the asker**: a field for an optional note to the whole
-  session. `enter` in it submits the session with that note.
-- **Reject**: a field for an optional reason. `enter` in it rejects the
-  session. The result keeps the session note and the questions that have
-  an answer or a note.
+The line below counts the answered, skipped and defaulted questions. To
+change an answer, move to it with `↑` and press `enter`, which takes you
+back to the question.
 
-There is no `n` on the review tab.
+## Submit
 
-![The review tab with a note to the asker and a reason for rejecting typed in](../pictures/review-rejected-note.png)
+The cursor starts on `[ Submit ]`, so when the list looks right, `enter`
+sends your answers. You can submit with skipped questions, as every
+question is optional.
 
-## Leaving without submitting
+If you want to tell your agent something about the session as a whole, move
+down to `Note to the asker` first and type it there. `enter` in this field
+submits the session with your note.
 
-`q` quits asqr and keeps your answers. asqr writes them to a draft every
-time they change while the session waits, and when it shows the session
-again it restores them. It matches the answers by question and option, and
-drops what no longer fits the session.
-
-> [!TIP]
-> Answered your agent's questions in the chat instead? Tell your agent: it
-> takes the session back with `asqr withdraw`, after checking with you if
-> you had started on it in asqr. The session then leaves your screen, as
-> [When the asker takes a session
-> back](#when-the-asker-takes-a-session-back) says.
-
-## Details
-
-### What happens next
-
-The session leaves the screen. The next session in the queue takes over,
-or the one before it when it was the last, or the empty screen when none
-is left. The status line confirms what asqr wrote and names the session
-by its title, or by its id when it has none:
-
-```
-✔ sent "Release 0.2.0" · 1 answered, 2 skipped
-✗ rejected "Release 0.2.0"
-```
-
-The counts are those the review showed, a default counted as answered.
-The notice stays until your next key, also over the next session.
+The status line then confirms what asqr sent, and the next waiting session
+takes the screen:
 
 ![The notice after submitting a session, over the session that comes next](../pictures/sent-notice.png)
 
-A submit that does not finish keeps the session and shows a notice of its
-own. One such case is a session file that changed on disk after you
-opened it: asqr does not send the answers, and loads the new version so
-that you see it before you answer.
+> [!NOTE]
+> If the session file changed right before you submit, asqr sends nothing.
+> It loads the new version and keeps the answers that still fit, so you can
+> check them and submit again.
 
-### When a session is invalid
+## Reject a session
 
-A session file that fails validation never reaches the questions. asqr answers
-the asker with an error result that names the problem, and shows you a dialog.
-The dialog is framed in the warning colour. Its title names the session, and
-each problem stands on a line of its own behind a `•`. Any key closes the
-dialog, and it does nothing else.
+Sometimes the whole session is wrong: the questions are out of date, or
+they rest on a misunderstanding. Skipping all of them would not tell your
+agent that. Reject the session instead: on the review tab, move down to
+`Reject`, type a reason if you like, and press `enter`.
+
+![The review tab with a note to the asker and a reason for rejecting typed in](../pictures/review-rejected-note.png)
+
+Your agent learns that you rejected the session, and gets your reason. It
+also gets the answers and notes you entered before, so they are not lost.
+
+## Leave and come back later
+
+You do not have to finish a session in one go. Press `q` to quit asqr. In a
+field `q` types, so press `esc` first. asqr saves your answers as a draft
+with every change, and the session stays in the queue.
+
+When you start asqr on the same queue again, the session is back with your
+answers filled in. To put a session aside without quitting, press `L` and
+pick another one from the list. Your answers are kept there too.
+
+> [!TIP]
+> Did you answer the questions in the chat instead? Tell your agent, and it
+> can take the session back, so that it leaves your screen.
+
+## When the asker takes a session back
+
+A session can disappear from your screen before you submit it. This happens
+when the asker, usually your agent, withdraws it, for example because you
+answered in the chat. A notice in the status line tells you:
+
+```
+↩ withdrawn "Release 0.2.0" by the asker
+```
+
+If you had entered answers already, asqr tells your agent to check with you
+first. When it withdraws the session anyway, the notice says what happened
+to them:
+
+- `with your answers so far`: your agent got them, marked as a draft you
+  did not send.
+- `your answers to it are dropped`: your agent did not get them.
+
+A session you have not looked at yet leaves without a notice.
+
+## When the asker replaces a session
+
+Your agent can also rework a session while you answer it, for example after
+you told it that a question is unclear. The new session then takes the
+place of the old one, and your answers move over.
+
+![A session that continues the draft of the one it replaced: the header note and the information notice](../pictures/continues-draft.png)
+
+The line `continues your draft of` at the top shows you that this happened.
+Go through the questions once more before you submit: an answer that no
+longer fits is gone, and a question your agent added starts fresh.
+
+## When a session is invalid
+
+A dialog that says a session is invalid means that asqr could not accept
+the session file your agent wrote. You have nothing to answer in it.
 
 ![The dialog of a session file asqr answered with an error](../pictures/invalid-dialog.png)
 
-The dialog also shows when no session is waiting.
-
-### When the asker takes a session back
-
-An asker can take a waiting session back with `asqr withdraw`. A session
-you had on screen, or had entered answers into, leaves with a notice in the
-status line:
-
-- `↩ withdrawn "Release 0.2.0" by the asker`,
-- `! ↩ withdrawn "Release 0.2.0" by the asker, with your answers so far`
-  when what you entered went to the asker in the result,
-- `! ↩ withdrawn "Release 0.2.0" by the asker; your answers to it are
-  dropped` when asqr held answers that the result does not carry.
-
-A session that only waited in the queue leaves without a word.
-
-### When the asker replaces a session
-
-`asqr ask --replaces <id>` withdraws a waiting session and drops a reworked
-one in its place. asqr carries your draft over into the new session. It
-matches your picks, typed text, notes, the note to the asker, the reject
-reason and the question you were on to the new file by question id and
-option id. A question the asker keeps under its id keeps what you entered,
-and one under a new id starts fresh. An answer whose picked option or own
-text has no place in the new file is dropped, and that question takes the
-defaults of the new file.
-
-The header of the new session says that it continues your draft. If you had
-the old session open, it leaves with an information notice in place of the
-withdrawn notices above, which names both sessions.
-
-![A session that continues the draft of the one it replaced: the header note and the information notice](../pictures/continues-draft.png)
+asqr has sent the listed problems back to your agent, so it can correct the
+file and ask again. Press any key to close the dialog.

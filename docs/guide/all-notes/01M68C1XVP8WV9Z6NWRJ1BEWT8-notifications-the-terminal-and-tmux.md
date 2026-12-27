@@ -4,77 +4,94 @@ tags: [guide/queues]
 site:
   order: 4
 ---
-asqr uses what your terminal offers to tell you that a session arrived and
-how far you are. This page lists what it sends and what tmux has to allow.
+You don't have to keep an eye on asqr while your agent works. asqr tells you
+through your terminal when a session arrives, how many wait and how far you are.
+This page shows what to expect, how to switch it off and what tmux needs so that
+notifications and images reach you.
 
 ## A new session
 
-A new session triggers a desktop notification and a terminal bell. The
-notification is an escape sequence, OSC 9 or OSC 777, which terminals such
-as Ghostty, iTerm2 and kitty show. It names the session, or counts them
-when several arrive at once. `--no-notify` and `--no-bell` switch them
-off. Sessions that wait when asqr starts, and session files that are
-replaced, trigger nothing.
+When a session arrives, asqr rings the terminal bell and sends a desktop
+notification. Terminals such as Ghostty, iTerm2 and kitty show it. Sessions that
+already wait when you start asqr trigger neither.
+
+If you want less of it, start asqr with one flag or both:
+
+```sh
+asqr --no-notify --no-bell
+```
+
+`--no-notify` switches the notification off, and `--no-bell` the bell.
 
 ## The terminal title
 
-The terminal title reads `asqr · 2 waiting` and changes with the count.
-For any queue but the default it names the queue too, as
-`asqr · asqr-todos · 2 waiting`. When asqr quits, it resets the title, and
-a terminal with a title stack shows its earlier title again. `--no-title`
-switches the title off, and asqr then writes none of these sequences.
+When asqr runs in a tab you are not looking at, the title of the tab still tells
+you whether something waits: `asqr · 2 waiting`. On a queue other than
+`default` it names the queue too, such as `asqr · asqr-todos · 2 waiting`.
+
+Inside tmux it is the title of asqr's pane. `--no-title` leaves the title alone.
 
 ## Progress
 
-Some terminals show how much of the session in front of you has an answer:
-Ghostty from 1.2.0 and iTerm2 from 3.6.6 as a bar in the window, Windows
-Terminal as a ring on the tab, and kitty from 0.39.0 inside tmux as a
-percentage in the tab's title. The share is the percentage of the
-questions that have an answer, rounded down. An untouched default counts
-as answered, and info items count neither way. Every other terminal gets
-nothing, as several show any OSC 9 as a desktop notification. GNU screen (a
-`TERM` starting with `screen`) and Zellij get nothing either, whatever else
-is set. A terminal that sets `TERM_PROGRAM` is judged by it alone. Where it is
-unset, `LC_TERMINAL=iTerm2` counts as iTerm2 with the version in
-`LC_TERMINAL_VERSION`, and `WT_SESSION` counts as Windows Terminal.
+Some terminals also show how much of the current session you have answered. You
+need no setting for it:
+
+- Ghostty from 1.2.0 and iTerm2 from 3.6.6 show a bar in the window.
+- Windows Terminal shows a ring on the tab.
+- kitty from 0.39.0 shows the percentage in the tab's title, only inside tmux.
+
+Other terminals show no progress. Inside tmux it needs the settings
+[below](#inside-tmux).
+
+A question with a default counts as answered, also before you touch it.
 
 ## Inside tmux
 
-Images and desktop notifications only reach the terminal around tmux when
-tmux passes escape sequences through. Put this into your tmux
-configuration:
+tmux stands between asqr and your terminal, and it holds back notifications and
+images unless you allow them. Without that you get only the bell, and images
+show as coarse blocks. Put these two lines into your tmux configuration, such as
+`~/.tmux.conf`:
 
 ```
 set -g allow-passthrough all
 set -g focus-events on
 ```
 
-Without passthrough asqr shows images as coarse blocks and rings the bell
-instead of sending a notification. With `on` instead of `all`, tmux drops what
-asqr sends while its window is in the background, and an image that arrives then
-stays empty until asqr gets the focus again. In kitty and Ghostty, with tmux 3.4
-or later, asqr sets `all` for its own pane while it runs and puts the pane's
-setting back when it quits.
+Then make them take effect:
 
-Even with `all`, tmux passes nothing on from a session no client shows. An image
-that arrives while your client shows another session, or while no client is
-attached, is lost at that moment. Under the Kitty protocol, asqr sends it again
-when it gets the focus back.
+1. Load the file into the running tmux with `tmux source-file ~/.tmux.conf`.
+2. Detach from tmux and attach again, as tmux applies `focus-events` only then.
+3. Quit asqr and start it again, as it checks for images only at its start.
 
-asqr learns of the focus only with `focus-events` on. Where images go out under
-the Kitty protocol and tmux has it off, the status line warns at start: `set
-tmux's focus-events on, or images may stay blank`. tmux applies a change of
-`focus-events` to an attached client only after it detaches and attaches again.
+The first line lets asqr reach your terminal. With `on` instead of `all`, tmux
+passes things on only while you see asqr's pane, so you can miss notifications
+that arrive while you work in another window. tmux knows `all` from version 3.4.
+
+The second line tells asqr when you come back to it. An image that arrives while
+your terminal shows another tmux session gets lost. In terminals with the Kitty
+graphics protocol, such as Ghostty and kitty, asqr sends it again once you are
+back, but only when tmux reports that. If `focus-events` is off, the status line
+warns you there at the start: `set tmux's focus-events on, or images may stay
+blank`.
+
+> [!TIP]
+> If images still show as coarse blocks, quit asqr and start it again in a
+> window you are looking at. In a tmux window nobody sees, asqr cannot find out
+> which images your terminal can show.
 
 ## Size and colours
 
-asqr needs a terminal of at least 60 columns by 15 rows. A smaller one
-shows a message in place of the screen.
+asqr needs a terminal of at least 60 columns by 15 rows. On a smaller one it
+shows this message instead of the session. Make the window larger, and the
+session is back.
 
 ![What asqr shows on a terminal under 60 by 15](../pictures/too-small.png)
 
-Under `NO_COLOR` asqr draws without colours. Text, marks, pointers, bold,
-dim and reversed text stay, so the screen says the same as with colours.
+If you prefer a terminal without colours, set the variable `NO_COLOR`:
 
-Talqi on the empty queue shows on terminals of at least 32 rows and 44
-columns.
+```sh
+NO_COLOR=1 asqr
+```
+
+Marks, pointers, bold and dim text stay, so the screen says the same as with
+colours.

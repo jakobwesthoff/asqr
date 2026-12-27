@@ -4,66 +4,29 @@ tags: [guide/agents]
 site:
   order: 2
 ---
-An agent, or a script, asks you questions by writing a file and waiting
-for another one. This page follows that path from the agent's side, with
-the file an agent writes and the result it reads back. You only answer in
-asqr, and a script asks with the same commands.
+An agent asks you by handing asqr a file with questions, and gets a file
+with your answers back. This page follows one session along that way. Read it
+when you want to know what your agent does, or when you want a script of your
+own to ask you something. To answer questions you need none of it.
 
-## The path
+## The path of a session
 
-1. The agent writes a session file in JSON: a title, an intro, and
-   questions of the four kinds you know from the earlier pages.
-   `asqr new` prints a skeleton to start from, `asqr validate <file>`
-   checks a file and `asqr schema` prints the JSON Schema.
-2. `asqr ask <file>` validates the file, drops a copy into the queue and
-   prints the session's id. When the file has no `id`, asqr assigns one.
-   When no asqr watches the queue, `ask` warns about it.
-3. You see the session in asqr, answer it and submit it.
-4. `asqr wait <id> --timeout <seconds>` prints the result as soon as it is
-   there. `asqr result <id>` looks once and does not wait. With
-   `asqr ask <file> --wait`, one command asks and waits.
-5. If the agent no longer needs the answers, `asqr withdraw <id>` takes the
-   session back, so you do not answer it for nothing.
+1. The agent writes its questions into a session file, in JSON.
+2. `asqr ask <file>` checks the file, puts a copy into the queue and prints
+   the session's id. When no asqr is running for that queue, it warns the
+   agent, which can then ask you to start one.
+3. The session shows up in your asqr. You answer and submit it.
+4. `asqr wait <id>` has been waiting for that. It prints your answers as JSON
+   and ends, and the agent goes on.
 
-To rebuild a session under another id, `asqr ask <file> --replaces <old-id>`
-withdraws the old session and drops the new one in one step. If you had
-started on the old session, asqr carries your draft over into the new one,
-matched by question id and option id: a question the asker keeps under its
-id keeps what you entered, and one under a new id starts fresh. The asker
-writes no text into your fields. The new session counts as started: `ask`
-of its id is refused, also with `--force`, and replacing it again takes
-`--replaces` with `--force`. The hint `ask --replaces` prints says whether
-anything was carried, and the `draft` of the old result still holds your
-answers and notes. What you see is described in [Review, submit and come back
-later](01M68BT9BMFVCVEAACWR03B827-review-submit-and-come-back-later.md).
+An agent learns these steps and the file format from `asqr skill`. That
+output is the full reference, also for you when you write a script. The
+following sections show one session from start to end.
 
-`asqr status --json` lists the waiting sessions and the latest answered
-ones, to find a session an agent lost track of. Every command with its
-flags is on the page [Commands](01M68CASKFMEPMTN3JA6Z2DGCQ-commands.md).
+## The session file
 
-`asqr validate` and `asqr ask` print warnings on stderr and do not fail for
-them. They warn about fields they do not know, a relative path in a context
-entry (`validate` only, as `ask` resolves it), a file that does not exist or
-is no regular file, a file the viewer shows a red card for, an entry above 1
-MiB, and a `note` on a question or an info item. Every question takes a
-note, so asqr ignores the `note` field of a question, whatever its value,
-and `ask` removes it from the copy it puts into the inbox.
-
-An agent reads earlier sessions too. `asqr history --json` lists the
-finished sessions, `asqr replay <ref> --json` prints one with its result and
-the state of each file it showed, and `asqr replay <ref> --extract <dir>`
-writes the session, the result and the kept copies of its files, images
-included, into a new or empty directory. None of the three needs a
-terminal. The skill names all three, and [A finished session as
-data](#a-finished-session-as-data) below describes the output.
-
-## An example
-
-You tell your agent: "Use asqr to ask me the open questions about the release."
-
-In the format the skill describes, the agent writes the questions as a
-session file and asks. This is a session it could write, as
-`questions.json`:
+You told your agent: "Use asqr to ask me the open questions about the
+release." It could write this file, `questions.json`:
 
 ```json
 {
@@ -107,23 +70,45 @@ session file and asks. This is a session it could write, as
 }
 ```
 
-The agent's own questions will differ. The file has no `id`, as the skill
-tells agents to leave it out. Then the agent asks and waits with the
-commands the skill prescribes:
+This is the session on the pictures of [Get
+started](01M68ASRJ527YVE41S9V50YXQW-get-started.md). A few fields decide what you
+see:
+
+- `kind` is the kind of question: `single` to pick one option, `multi` to
+  pick several, `text` for a typed answer, and `info` for an item that only
+  tells you something.
+- `default` marks the option the agent recommends, which is selected from the
+  start.
+- `custom` adds a row for an answer of your own.
+- `length` sets the counter of a typed answer. It is a guide, and asqr
+  refuses no text because of it.
+
+A question or an option can also carry a `context`, the diff, file or image
+you see beside the question. `asqr skill context` describes it.
+
+> [!TIP]
+> To write a session file yourself, start from the skeleton that `asqr new`
+> prints. `asqr validate <file>` reports mistakes before you ask, and `asqr
+> schema` prints the JSON Schema.
+
+## Asking and waiting
+
+With the file written, the agent asks and waits:
 
 ```sh
 id=$(asqr ask questions.json)
 asqr wait "$id" --timeout 540
 ```
 
-In asqr, this session shows as on the pictures of [Get
-started](01M68ASRJ527YVE41S9V50YXQW-get-started.md). You pick "Publish
-now", leave the channels as they are, type a sentence and submit on the
-review tab.
+An agent is often limited in how long one of its commands may run, and you
+may take longer than that to answer. This is what `--timeout` is for: after 540
+seconds without an answer, `asqr wait` ends with exit code 12, and the agent
+starts it again. The session stays in your queue all the while.
 
-`asqr wait` prints the result
-and exits with 0. This is the result of a real run of this session. The id
-and the time differ from run to run:
+## The result
+
+You pick "Publish now", leave the channels as they are, type a sentence and
+submit. `asqr wait` then prints the result:
 
 ```json
 {
@@ -154,98 +139,94 @@ and the time differ from run to run:
 }
 ```
 
-`defaulted: true` says that you left the default of the channels as it
-was. The `custom` text is your typed sentence.
+`status` says how the session ended: `submitted`, `cancelled` when you
+rejected it, `withdrawn` when the agent took it back, or `error` when the
+file was invalid. A submitted result has an entry for every question, in the
+order of the session:
 
-## The exit codes
-
-`asqr wait` and `asqr result` exit with 0 when you submitted, 10 when you
-rejected the session, 11 when the result is `error` or a file fails
-validation, 12 while no result is there, 13 when none will come, and 14
-when the asker withdrew the session. `asqr ask` exits with 0 when it
-dropped the file, with 11 for an invalid file and with 1 when it refused.
-Exit code 2 stands for wrong arguments.
-[Commands](01M68CASKFMEPMTN3JA6Z2DGCQ-commands.md#exit-codes) lists every
-code of every command.
-
-## The result
-
-The result is a JSON file in the outbox. Its `status` is `submitted`,
-`cancelled` for a rejected session, `error` for an invalid file or
-`withdrawn`. A submitted result lists every question once, in the order of
-the session. An info item appears only when you wrote a note on it.
-
-- `selected` holds the ids of the options you picked. A multiple choice's
-  `min` and `max` are a target, so there can be fewer or more of them.
+- `selected` holds the ids of the options you picked.
+- `defaulted` says that you left the agent's default as it was.
 - `custom` holds the text you typed.
-- `note` holds your note on the question.
-- A skipped question has `skipped: true`.
-- `defaulted: true` means you left the default as it was.
+- `note` holds your note on the question. An info item is listed only when
+  you wrote one on it.
+- `skipped` marks a question you left without an answer.
 
-The note to the whole session is the `note` at the top level, and a rejected
-result carries your `reason`. The example above shows a real result.
+Your note to the whole session is a `note` next to `status`, and the reason
+for a rejection is a `reason` there.
+
+## Asking from a script
+
+A script can ask you too, for example before it publishes a release. It uses
+the same file and the same commands. `asqr ask --wait` asks and waits in one
+step, and [`jq`](https://jqlang.org) picks the answer out of the result:
+
+```sh
+#!/usr/bin/env bash
+code=0
+result=$(asqr ask questions.json --wait) || code=$?
+if [ "$code" -ne 0 ]; then
+  echo "no answers, asqr ended with exit code $code" >&2
+  exit "$code"
+fi
+jq -r '.answers[] | select(.question == "go") | .selected[0] // "skipped"' <<< "$result"
+```
+
+With the answers above, the script prints `yes`. The exit code tells it how
+the session ended. It is 0 when you submitted and 10 when you rejected the
+session. Add `--timeout <seconds>` when the script should not wait forever,
+and it is 12 when the time is up. [Commands](01M68CASKFMEPMTN3JA6Z2DGCQ-commands.md#exit-codes)
+lists every code.
+
+## Taking a session back or replacing it
+
+Sometimes the questions are out of date before you get to them, because you
+answered in the chat or the work has moved on. Then the agent has two ways
+to clean up:
+
+- `asqr withdraw <id>` takes the session out of your queue.
+- `asqr ask <file> --replaces <id>` takes it out and puts a new version in
+  its place.
+
+Both refuse once you have started answering. The skill tells the agent to
+check with you before it uses `--force`, which takes the session anyway. A
+new version then keeps what you had entered, for every question and option
+that still has the same id.
+
+[Review, submit and come back
+later](01M68BT9BMFVCVEAACWR03B827-review-submit-and-come-back-later.md#when-the-asker-takes-a-session-back)
+shows what you see in each case, and `asqr skill withdrawing` has the rules
+for the agent.
 
 ## A finished session as data
 
-`asqr replay <REF> --json` prints the session, its result and the state of each
-file it showed as one JSON object on a line of its own.
-`asqr replay <REF> --extract <dir>` writes them into a directory. The two
-combine. Both start no terminal UI, resolve and refuse the reference as
-[`asqr replay`](01M68KBBY1Y1YB4YFQ8WC37QP5-history-and-replay-look-at-what-you-answered.md#opening-one)
-does, and end with exit code 0, 1 or 2 only. On exit code 1 or 2 stdout is empty
-and the reason is on stderr, also with `--json`. A bundle that cannot be read
-gives a `warning:` line on stderr, once for each bundle, also for a bundle that
-holds the session's result.
+An earlier session can be useful again, for example when an agent should
+build on what you decided last week. `asqr history --json` lists the finished
+sessions, each with a reference, its `ref`. With that reference, `asqr
+replay` hands out the whole session:
 
-The object `--json` prints holds:
+```sh
+asqr replay <REF> --json
+asqr replay <REF> --extract <dir>
+```
 
-- `ref`, `id`, `finished_at`, `status` and `draft`, as `asqr history
-  --json` gives them for the entry.
-- `queue`, the name of the queue where the session was found, or for a
-  queue given with `--dir` the absolute path of its directory.
-- `session`, the archived session as stored. The `path` of every file it
-  shows is the path the asker wrote.
-- `result`, the result that answers the session. A withdrawn result carries
-  its `draft`. Without a result it is `null` and `status` is `none`.
-- `files`, one object for each distinct pair of original path and SHA-256,
-  with `original_path`, `state`, `sha256`, `size`, `modified`, `kept_size`,
-  `reason`, `problem` and `extracted`. `state` is `kept`, `gone` (missing
-  or unreadable when the session finished, with the recorded text in
-  `reason`), `not_kept` or `not_recorded`. `problem` says why the copy of a
-  kept file cannot be handed out: it is missing from the archive or
-  damaged. `extracted` is the path of the kept copy relative to
-  `extracted_to`, only with `--extract` and a good copy. A value a state
-  does not have is `null`.
-- `extracted_to`, the absolute directory given to `--extract`, else `null`.
+`--json` prints one JSON object:
 
-`--json` prints no file's bytes.
+| Field | What it holds |
+|---|---|
+| `ref`, `id`, `finished_at`, `status`, `draft` | The same values as in `asqr history --json`. |
+| `queue` | The queue the session was found in. |
+| `session` | The session as asqr stored it. |
+| `result` | The result, or `null` when there is none. |
+| `files` | The files the session showed you, each with its `original_path` and its `state`. |
+| `extracted_to` | The directory given to `--extract`, or `null`. |
 
-`--extract <dir>` writes:
+The `state` of a file is `kept` when asqr has a copy of it, `gone` when the
+file was missing or unreadable as the session finished, `not_kept` when asqr
+made no copy, and `not_recorded` when the archive knows nothing about it.
 
-- `session.json`, the archived session with the `path` of each kept file
-  turned into `files/<sha256>.<extension>`, which resolves below `<dir>`
-  for a good copy only,
-- `result.json`, the result as `--json` gives it, left out where the
-  session has no result,
-- `files/<sha256>.<extension>`, each good kept copy once, images included.
-
-`<dir>` must be absent or empty, hidden files counting. A symbolic link, a path
-that is no directory, the current directory or one of its parents, and a
-directory inside the data directory, the selected queue's directory or the
-directory of the queue the session was found in are refused with `error: ` and
-exit code 1. There is no `--force`. asqr reads and checks the session and its
-copies before it writes anything, so a session that cannot be shown leaves an
-absent `<dir>` absent and an empty one empty.
-
-Without `--json`, `--extract` lists on stdout `extracted to <dir>`,
-`session.json`, `result.json` or `no result`, the number of files in
-`files/`, and for each shown file without a good copy a line `<original
-path>: <state or problem>`. Such files leave the exit code at 0. With
-`--json`, stdout is the object only.
-
-## Hints and the skill
-
-Where agents tend to go wrong, asqr adds a line that starts with `hint:`
-after its output, and the skill tells agents to follow it. [The skill and
-other agents](01M68C6WTY7EK8Q9RB1MCWSFM3-the-skill-and-other-agents.md)
-says what the skill holds and how to install it.
+`--extract` writes the session to `session.json`, the result to
+`result.json`, and the kept copies, images included, into `files/`. The
+directory must be new or empty. You can combine both flags, and neither needs
+a terminal. To look at a finished session yourself, open it in asqr as
+[History and replay](01M68KBBY1Y1YB4YFQ8WC37QP5-history-and-replay-look-at-what-you-answered.md)
+shows.

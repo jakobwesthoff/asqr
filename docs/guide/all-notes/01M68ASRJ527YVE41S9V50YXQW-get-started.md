@@ -4,124 +4,126 @@ tags: [guide/start]
 site:
   order: 2
 ---
-This page installs asqr and takes you through a first session with your
-own agent: you ask it to use asqr, answer its questions, and it reads your
-answers back. The example uses Claude Code. asqr needs nothing from your
-agent but running shell commands and writing files.
+This page takes you from installing asqr to your first answered session.
+You start asqr, tell your agent to ask you something through it, answer,
+and see your agent go on with your answers.
 
 ## What you need
 
-- macOS or Linux. Windows may work but is not tested.
+- macOS or Linux.
 - A terminal of at least 60 columns by 15 rows.
-- An agent that runs shell commands, such as Claude Code.
+- An agent that can run shell commands and write files. This page uses
+  Claude Code as the example.
 
 ## Install
 
-With Homebrew, on macOS and Linux:
+Homebrew installs asqr on macOS and Linux:
 
 ```sh
 brew install jakobwesthoff/tap/asqr
 ```
 
-From crates.io, which needs Rust 1.97 or newer and a C compiler, as it
-builds libwebp (Xcode's command line tools on macOS, `cc` or `gcc` on
-Linux):
+If you do not use Homebrew, download a prebuilt binary from the [latest
+release](https://github.com/jakobwesthoff/asqr/releases/latest), or build
+asqr with Rust 1.97 or newer:
 
 ```sh
 cargo install asqr
 ```
 
-Every GitHub release also carries prebuilt binaries for macOS (Apple
-silicon and Intel) and Linux (x86_64 and aarch64).
+> [!NOTE]
+> The build with `cargo` also needs a C compiler: Xcode's command line
+> tools on macOS, `cc` or `gcc` on Linux.
 
 ## Start asqr
 
-Open a terminal of its own and start asqr:
+asqr runs in a terminal of its own, next to the one your agent works in.
+Open both the same way: either as two plain terminals, or as two panes or
+windows of one tmux session. Then asqr sees what your agent asks without
+any setup.
+
+In the terminal for asqr, run:
 
 ```sh
 asqr
 ```
 
-Start your agent the same way as asqr: both in plain terminals, or both
-in panes of one tmux session, such as one you open with:
-
-```sh
-tmux new -s myproject
-```
-
-Inside tmux, asqr and the agents of the same tmux session use one queue
-without any setup. Outside tmux, both use the default queue.
-
-> [!TIP]
-> In tmux, put `set -g allow-passthrough all` into your tmux
-> configuration, so desktop notifications and images reach your terminal, and
-> `set -g focus-events on`, so images do not stay blank.
-> [Notifications, the terminal and
-> tmux](01M68C1XVP8WV9Z6NWRJ1BEWT8-notifications-the-terminal-and-tmux.md)
-> says why.
-
-The first time asqr starts, it asks whether to keep copies of the files a
-session showed. `enter` twice keeps the default, compact copies. `q` quits
-without saving, and the next start asks again. The [settings
-page](01M68C1XVEMX1D38GK6GY0V1NZ-settings.md#the-first-start) describes the
-screen.
+The first time, asqr asks whether to keep copies of the files a session
+shows you, so that you can look at them again later. Press `enter` twice to
+take the default. You can change it later in the
+[settings](01M68C1XVEMX1D38GK6GY0V1NZ-settings.md#the-first-start).
 
 ![The first-start screen, which asks whether asqr keeps the files a session showed](../pictures/first-start.png)
 
-Leave asqr running. With nothing waiting it says "Nothing to answer. New
-sessions show up here as soon as they arrive."
+Now asqr waits for questions. Leave it running.
 
 ![The empty queue with Talqi, waiting for a session](../pictures/empty-queue.png)
 
+> [!TIP]
+> If you use tmux, add these two lines to your tmux configuration, so that
+> desktop notifications and images reach your terminal:
+>
+> ```
+> set -g allow-passthrough all
+> set -g focus-events on
+> ```
+>
+> [Notifications, the terminal and
+> tmux](01M68C1XVP8WV9Z6NWRJ1BEWT8-notifications-the-terminal-and-tmux.md#inside-tmux)
+> explains them.
+
 ## Ask your agent
 
-Start your agent, `claude` for Claude Code, and tell it to use asqr:
+With asqr waiting, start your agent in the other terminal, `claude` for
+Claude Code. Give it something to ask about and tell it to use asqr:
 
 > Use asqr to ask me the open questions about the release.
 
-Your agent uses asqr only when you ask it to. It learns how from asqr
-itself: `asqr --help` tells an agent to read `asqr skill`, which describes
-the asqr you run. Your agent writes its questions into a session file,
-drops it into the queue with `asqr ask` and waits with `asqr wait`.
+Your agent learns from asqr itself how to ask, so you do not have to
+install anything into it. It writes its questions into a file, hands the
+file to asqr and waits for your answers.
 
 > [!TIP]
-> If your agent does not find its way, tell it to run `asqr skill` and
-> read its output. To give your agent the skill as a file, see [The skill
-> and other agents](01M68C6WTY7EK8Q9RB1MCWSFM3-the-skill-and-other-agents.md).
+> If your agent does not know what to do with asqr, tell it to run `asqr
+> skill` and read the output.
 
 ## Answer
 
-The session shows up in asqr with a terminal bell, and a desktop
-notification where your terminal shows one. The pictures show a release
-checklist your agent could ask. Your agent's own questions will differ.
+When the questions arrive, asqr rings the terminal bell, and terminals
+that support it show a desktop notification. The session opens on its first
+question. Yours will differ from the one in the picture, a checklist before
+a release:
 
 ![The first question of a session: title bar, header, tabs, options and key bar](../pictures/first-question.png)
 
-These keys are enough for a first session:
+Each question has a tab at the top, and the bar at the bottom names the
+keys you can use. For a first session you need these:
 
-- `↑`/`↓` (or `k`/`j`) move between the options.
-- `enter` picks the option and moves on to the next question. In a
-  multiple choice, `space` toggles an option and `enter` moves on.
-- `←`/`→` (or `h`/`l`) go to the previous and the next question.
-- On the own-answer row and in a text question, what you type goes
-  straight into the answer.
-- `?` shows the keys that work where you are.
+- `↑`/`↓` move between the options.
+- `enter` picks an option and moves on to the next question.
+- `space` picks options where you can choose several, and `enter` then
+  moves on.
+- `←`/`→` go to the previous or the next question, also when you want to
+  skip one.
+- Where a question wants text, type your answer and press `enter`.
+- `?` shows every key that works where you are.
 
-The last tab is the review. `enter` on `[ Submit ]` sends your answers.
+After the last question comes the review tab, which lists your answers.
+Press `enter` on `[ Submit ]` to send them.
 
 ![The review tab of an answered session: every answer on a line, the counts and the submit button](../pictures/review.png)
 
 ## Your agent goes on
 
-asqr writes your answers into a result file. Your agent's `asqr wait`
-prints it and ends, and your agent reads your answers and notes and goes
-on. [How an agent asks](01M68C6WTNJGM2A5WY0C3EYKRT-how-an-agent-asks.md)
-shows the session file an agent writes and the result it reads.
+The status line confirms that asqr sent your answers. Your agent was
+waiting for them: it reads your answers and notes and goes on with its
+work. asqr keeps running and shows the next session when your agent has
+more to ask.
 
 ## Next
 
-- [Common questions](01M690YKZXCMGCA31H3HTHFYJE-common-questions.md)
-  answers what new users ask.
-- [Answering a session](01M6916HYT9Z4N422AX47A8JQH-answering-a-session.md)
-  covers what you need for most sessions, and the pages after it the
-  details.
+You have answered your first session. [Answering a
+session](01M6916HYT9Z4N422AX47A8JQH-answering-a-session.md) goes on from
+here with notes, context beside a question and coming back later. If
+something did not work, look under [When something does not
+work](01M690YKZXCMGCA31H3HTHFYJE-common-questions.md#when-something-does-not-work).

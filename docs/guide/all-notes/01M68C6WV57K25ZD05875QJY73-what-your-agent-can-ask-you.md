@@ -6,119 +6,126 @@ site:
   label: Your agent
   order: 3
 ---
-Your agent can put any set of questions in front of you through asqr: the
-decisions before it starts, what to do about review findings, which of
-several drafts to keep. This page shows how to ask for a session and what
-such sessions look like.
+Your agent can put a whole set of questions in front of you at once: the
+open decisions before it starts, a list of review findings, drafts to
+choose from. This page shows what to ask your agent for, what you then see
+in asqr, and how to go on from your answers.
 
-## How to ask
+## Ask for a session
 
-Tell your agent what to ask about and that it should use asqr, in your own
-words:
+Tell your agent what it should ask you about, and that it should use asqr.
+Your own words are enough:
 
-- "Before you implement this, use asqr to ask me the open decisions."
-- "Go through the review findings and ask me through asqr what to do about
-  each."
-- "Use asqr to ask me which of the icon drafts to keep."
+> Use asqr to ask me the open questions about the release.
 
-Your agent uses asqr only when you ask it to. The bundled skill suggests
-what a session can hold for a kind of task. These patterns are a starting
-point: an agent adapts them, combines them or leaves them aside. They never
-make a task a reason to use asqr without your request.
+Your agent writes the questions, and the session shows up in asqr. The
+sections below show four tasks this works well for, each with a sentence
+you can start from. They follow patterns in the skill that asqr gives your
+agent. Your agent adapts them to the task, so your sessions can look
+different.
 
-## Back and forth
-
-A session is one round of a conversation with your agent. Your answers
-and your notes go back to it, and it may come back with more.
-
-- **Notes.** A note is the place for a condition on an answer, the
-  reason you skipped a question, or a remark that a question is wrong.
-  The note to the asker on the review tab speaks to the whole session.
-  The skill tells your agent to read every note before it acts on your
-  answers.
-- **Saying no.** To turn down a whole session, reject it on the review
-  tab with a reason. Your agent gets the reason, and the answers and
-  notes you had entered.
-- **Answered in the chat.** Tell your agent to take the session back, as the tip
-  on [Review, submit and come back
-  later](01M68BT9BMFVCVEAACWR03B827-review-submit-and-come-back-later.md) says.
-- **Follow-up rounds.** When your answers lead to new questions, your
-  agent can ask a new session that follows the earlier one. Its header
-  then reads `from <from> · follows "<title>"`, with the title of the
-  earlier session.
-- **Several sessions.** The skill tells your agent to keep a session to
-  what you can finish in one sitting and to ask several. They show one
-  after another in the order they arrive, and `L` lists them.
-- **Earlier answers.** Your agent can look up a finished session with
-  `asqr history --json` and `asqr replay <REF> --json`, which the skill
-  names. Ask it to, when it should build on what you answered before.
-
-## Warn you about something
-
-Your agent knows something you should not miss before you decide, such as
-a step that cannot be undone. It starts a quote in the question's text
-with `> [!WARNING]`, and asqr draws it as a callout with a bar down its
-left side, a symbol and a title.
-
-![A question whose text holds a warning and a note, and an option whose description holds a tip](../pictures/callouts.png)
-
-The marker works wherever your agent writes text for you: the intro, a
-question, an option's label or description, and an image caption. The text
-after the marker becomes the title, so `> [!WARNING] The tag cannot be
-undone` shows that title. [Questions and
-answers](01M68BT9AXJNJQR45K1FBR9VTG-questions-and-answers.md) lists the
-kinds of callout.
-
-> [!TIP]
-> The bundled skill tells your agent about these markers, so you do not
-> have to ask for them.
+> [!NOTE]
+> The skill tells your agent to use asqr only when you ask for it. Without
+> that, it asks you the way it normally does.
 
 ## Decide before implementing
 
-One question for each open point. What the agent settled that bears on several
-questions, and that you need to know, comes in short info items just before the
-questions it bears on, or first where it bears on none. The recommended option
-stands first and is the default. Each option has a short trade-off as its
-description, and the current state or the option's own diff is the context.
+You want to settle the open points before your agent writes code:
+
+> Before you implement this, use asqr to ask me the open decisions.
+
+You get one question for each open point. The option your agent recommends
+comes first and is already selected, and each option has a short note on its
+trade-offs. An option can also show the change it would make, as a
+diff beside the question:
 
 ![A decision before implementing: each option shows its own diff](../pictures/pattern-decide.png)
 
-Here the context changes as the cursor moves between the options, so you
-see what each choice would do.
+Move the cursor between the options, and the diff changes with it. That way
+you compare the choices before you pick one.
 
 ## Review findings
 
-One question for each finding. Its text gives the code before and after in
-two sentences, and the risk. The context is the fix as a diff with a name,
-which highlights the unchanged lines. The options are such as post as a
-review comment, fix, or drop.
+Your agent has reviewed some code, and you want to decide what happens with
+each finding:
+
+> Go through the review findings and ask me through asqr what to do about
+> each.
+
+You get one question for each finding. It says what the code does now, what
+it would do after the fix, and what the risk is. The fix stands beside it as
+a diff, and you choose, for example, whether to post the finding as a review
+comment, fix it or drop it.
 
 ![Review findings: the fix as a diff and three ways to answer](../pictures/pattern-review.png)
 
 ## Triage a backlog
 
-One question for each item of bug reports, todos or updates. Its text says
-in a sentence or two what is wrong or missing today and what would change,
-for a person who has not read the item, then the agent's take and fix
-idea. The strongest evidence, such as a log or a screenshot, goes into the
-context. The options are such as pursue, defer or close, and the agent's
-recommendation is the default.
+Bug reports, todos or updates have piled up, and you want to go through them
+quickly:
+
+> Use asqr to triage the open bug reports with me.
+
+You get one question for each item, written for someone who has not read the
+item. It says what is wrong or missing and what your agent suggests. The
+strongest evidence, such as a log or a screenshot, stands beside it. You
+choose, for example, to pursue, defer or close the item, and your agent's
+recommendation is already selected.
 
 ![Triage of a backlog item with its evidence beside the question](../pictures/pattern-triage.png)
 
 ## Compare visual variants
 
-One question for each thing to decide, such as each icon. Each variant is
-an option with a short label, its image as the context and a one-line
-caption on what sets it apart. You pick one, or every one worth keeping.
+You have several drafts of an icon or another image and want to pick one, or
+keep the best few:
+
+> Use asqr to ask me which of the icon drafts to keep.
+
+Each draft is an option with its image and a line on what sets it apart. As
+you move between the options, asqr shows the image of the one under the
+cursor.
 
 ![An image entry with its caption beside the question, as a terminal with graphics shows it](../pictures/context-image.png)
 
-As the cursor moves between the options, the pane shows each option's
-image.
+The skill has patterns for more tasks, such as restructuring a document or
+rating candidates. `asqr skill patterns` prints them all.
 
-## More patterns
+## Warnings in a question
 
-The skill describes more: picking candidates inside a pipeline, walking
-through a debug, restructuring a document and a rating grid. `asqr skill
-patterns` prints all of them.
+Sometimes there is something you must not miss before you decide, such as a
+step that cannot be undone. Your agent can set it apart from the rest of the
+text as a callout, with a coloured bar and a title:
+
+![A question whose text holds a warning and a note, and an option whose description holds a tip](../pictures/callouts.png)
+
+The skill tells your agent how to write callouts. [Questions and
+answers](01M68BT9AXJNJQR45K1FBR9VTG-questions-and-answers.md#callouts) lists the
+kinds and what they look like.
+
+## Go on from your answers
+
+When you submit, your answers and notes go back to your agent. A session is
+often one round of a longer exchange, and you steer it like this:
+
+- **An answer has a condition.** Write it into a note on the question with
+  `n`. A note is also the place to say why you skipped a question, or that
+  the question itself is wrong. The skill tells your agent to read every
+  note before it acts.
+- **The whole session misses the point.** Reject it on the review tab and
+  give a reason. Your agent gets the reason, together with the answers and
+  notes you had entered.
+- **You already answered in the chat.** Tell your agent to take the session
+  back, so it leaves your screen. [Review, submit and come back
+  later](01M68BT9BMFVCVEAACWR03B827-review-submit-and-come-back-later.md#when-the-asker-takes-a-session-back)
+  shows what you see then.
+- **Your answers raise new questions.** Your agent can ask a follow-up
+  session. Its header names the session it follows.
+- **There is too much for one sitting.** Ask your agent to split the
+  questions into several sessions. asqr shows them one after another, and `L`
+  lists those that wait.
+- **You decided something in an earlier session.** Ask your agent to look it
+  up. It can read your finished sessions with `asqr history` and `asqr
+  replay`.
+
+To see what your agent writes and reads behind all this, go on with [How an
+agent asks](01M68C6WTNJGM2A5WY0C3EYKRT-how-an-agent-asks.md).

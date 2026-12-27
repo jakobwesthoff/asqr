@@ -6,103 +6,105 @@ site:
   label: Answering
   order: 2
 ---
-asqr shows one session at a time, with a tab for each question. You move
-freely between the questions, answer them in any order and send all your
-answers at the end. This page has what you need for most sessions, and the
-pages after it have the details.
+Your agent has asked, and its questions now stand in asqr as one session.
+This page takes you through it: find your way around, answer, skip what you
+cannot decide, and send. For most sessions you need nothing beyond it, and it
+links the pages that go deeper.
 
-## The screen at a glance
+## Find your way around
+
+A session is a row of tabs, one for each question and the review at the end.
 
 ![The first question of a session: title bar, header, tabs, options and key bar](../pictures/first-question.png)
 
-- The title bar names the session and counts the sessions waiting.
-- Under it stand who sent the session and its intro.
-- The tab bar has a tab for each question, and the review as its last
-  tab. A tab shows `☒` once its question is answered.
-- The question and its options fill the middle.
-- The key bar at the bottom names the keys that work where the cursor is.
+At the top you see what the session is about and who sent it. The tabs below
+show how far you are: `☒` marks a question that has an answer, `☐` one that
+does not. The question fills the middle, and the bottom line names the keys
+that work right now. [The
+screen](01M68BT9AJHW7WX304EQKGBGF6-the-screen.md) explains every part.
 
-[The screen](01M68BT9AJHW7WX304EQKGBGF6-the-screen.md) names every part.
+You can answer in any order. `←`/`→` (or `h`/`l`) go to the previous and the
+next question.
 
-## Pick, type and move on
+## Answer a question
 
-- `↑`/`↓` (or `k`/`j`) move between the options.
-- `enter` picks the option under the cursor and moves on to the next
-  question. A digit from `1` to `9` picks that option, or toggles it in a
-  multiple choice.
-- In a multiple choice, `space` toggles an option and `enter` moves on.
-- `←`/`→` (or `h`/`l`) go to the previous and the next question.
-- In a text question, and on the last row of a question that takes your
-  own answer, which starts with `✎`, what you type goes straight into the
-  answer. `esc` leaves the field.
-- `n` writes a note on the question.
-- A question opens with the cursor on your answer, or on the default while
-  you have not touched it, so `enter` keeps it.
+Most questions give you options to choose from:
 
-Every question is optional. An option marked `◀ default` is the asker's
-recommendation, and left as it is, it counts as your answer. [Questions
-and answers](01M68BT9AXJNJQR45K1FBR9VTG-questions-and-answers.md) explains
-each kind of question.
+1. Move to an option with `↑`/`↓` (or `k`/`j`).
+2. Press `enter` to pick it. asqr goes on to the next question.
+
+Where you can choose several options, they show `[ ]` instead of `( )`. There
+`space` checks an option, and `enter` goes on when you are done.
+
+To answer in your own words, start typing when the cursor is in a text field.
+A question that asks for text consists of one. A question with options may
+offer one as its last row, marked `✎`. While you type, letters no longer act
+as commands, so press `esc` when you want to use the other keys again.
+
+[Questions and answers](01M68BT9AXJNJQR45K1FBR9VTG-questions-and-answers.md)
+goes through each kind of question.
+
+## Keep what your agent recommends
+
+An option marked `◀ default` is your agent's recommendation. It is already
+picked and counts as your answer unless you change it. The cursor starts on
+it, so `enter` keeps it and goes on.
 
 > [!TIP]
-> Skip what you cannot decide yet, and say why in a note (`n`). Your
-> agent gets the note with the skipped question.
+> When every question has a default and you agree with all of them, go straight
+> to the review tab with `→` and submit there.
 
-> [!TIP]
-> Where every question carries a `◀ default` you agree with, go to the
-> review tab: it shows each answer and how many are skipped, and `enter`
-> on `[ Submit ]` sends them.
+## Skip a question or add a note
 
-## Context beside the question
+You never have to answer a question. Go on with `→`, and your agent learns
+that you skipped it. A default counts as an answer, so take it back first:
+press `backspace` on it, or `space` where you can choose several options.
 
-When a question comes with a diff, a file or an image, asqr shows it in a
-pane beside or below the question. `pgup`/`pgdn` scroll it while you stay
-on the question. [Context: files, diffs and
+When there is more to say, press `n` and write a note: why you skipped the
+question, a condition on your answer, or that the question misses the point.
+`enter` finishes the note, and your agent gets it with your answers.
+
+## Read what comes with the question
+
+A question can bring a diff, a file or an image that helps you decide. asqr
+shows it beside or below the question, and `pgup`/`pgdn` scroll it.
+[Context: files, diffs and
 images](01M68BT9B5R7ASMVGW9SHK8MB2-context-files-diffs-and-images.md) shows
-the rest.
-
-## More than one queue
-
-Sessions wait in a queue, and each asqr watches one. Inside tmux, each
-tmux session has a queue of its own; outside tmux, asqr and your agents
-use the `default` queue unless you name another with `--queue <name>`.
-
-- When sessions wait in a queue that no asqr watches, the status line says
-  so, such as `2 sessions wait in asqr-todos   w  queues`.
-- `w` opens the queue switcher. `↑`/`↓` and `enter` switch to another
-  queue without a restart, and asqr saves your drafts in the old queue
-  first. The switcher's footer says what your agents need to follow.
-- `backspace` on a queue in the switcher deletes it when it holds nothing
-  and hides it otherwise, after a question in the status line.
-- `L` lists the sessions waiting in the queue you watch.
-
-[Queues](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md) has the
-details.
-
-## Settings
-
-`,` opens the settings pane. Its four settings decide how diffs open, how
-wide a question's text gets, where the context shows and whether asqr
-keeps copies of the files a session showed. `↑`/`↓` pick a setting and
-`←`/`→` change it, saved at once.
-[Settings](01M68C1XVEMX1D38GK6GY0V1NZ-settings.md) has the details.
-
-## Help
-
-`?` shows the keys that work where you are.
-
-![The help over a session, with the screen behind it dimmed](../pictures/help.png)
+how to enlarge it or open it in another app.
 
 ## Send your answers
 
-The last tab is the review, and `enter` on `[ Submit ]` sends your
-answers. `q` quits and keeps them as a draft. [Review, submit and come
-back later](01M68BT9BMFVCVEAACWR03B827-review-submit-and-come-back-later.md)
-explains both.
+After the last question comes the review tab, which lists all your answers.
+`enter` on `[ Submit ]` sends them to your agent.
 
-> [!TIP]
-> To look at what you answered earlier, `asqr history` lists the finished
-> sessions and `asqr replay <REF>` opens one again, read-only, with your answers
-> filled in. [History and
-> replay](01M68KBBY1Y1YB4YFQ8WC37QP5-history-and-replay-look-at-what-you-answered.md)
-> has the details.
+If you cannot finish now, quit with `q`. asqr keeps your answers as a draft
+and shows them again when you come back to the session. [Review, submit and
+come back
+later](01M68BT9BMFVCVEAACWR03B827-review-submit-and-come-back-later.md)
+explains both, and how to turn down a session.
+
+## When more than one session waits
+
+After you submit, asqr shows the next session that waits. To choose one
+yourself, press `L` for the list and `enter` on the session you want.
+
+Sessions of another project may wait in another queue. The line above the keys
+tells you when no asqr is watching that queue, such as `2 sessions wait in
+asqr-todos   w  queues`. Press `w`, move to the queue and press `enter` to
+switch to it. [Queues: keep your projects
+apart](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md) explains
+which queue your agent uses.
+
+## Get help and adjust asqr
+
+`?` shows the keys that work where you are. In a text field, press `esc`
+first.
+
+![The help over a session, with the screen behind it dimmed](../pictures/help.png)
+
+`,` opens the settings, for example to show diffs side by side or to make the
+question wider. [Settings](01M68C1XVEMX1D38GK6GY0V1NZ-settings.md) describes
+each of them.
+
+To look up what you answered in an earlier session, see [History and
+replay](01M68KBBY1Y1YB4YFQ8WC37QP5-history-and-replay-look-at-what-you-answered.md).
