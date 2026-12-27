@@ -37,8 +37,8 @@ a part of it to copy only that is a possible phase 2, not part of this.
   a short confirmation either way, since nothing else shows that it
   worked.
 - The help overlay (`?`), the key table in `docs/spec.md` section 7.6 and
-  the planned user guide list every key, so all three name the new one.
+  the user guide (`docs/guide`) list every key, so all three name the new one.
 
 ## Relations
 
-- Relates to: [Write a user guide with screenshots, every key and the agent setup](01M50JVCC635YS0REQGD31MBBQ-write-a-user-guide-with-screenshots-every-key-and-the-agent-setup.md), it lists every key
+- Relates to: [Publish the user guide as a website with a design of its own](01M50JVCC635YS0REQGD31MBBQ-publish-the-user-guide-as-a-website-with-a-design-of-its-own.md), it lists every key
