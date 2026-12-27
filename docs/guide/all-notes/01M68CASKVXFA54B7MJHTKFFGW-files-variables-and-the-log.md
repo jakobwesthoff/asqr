@@ -21,15 +21,20 @@ A queue is a directory:
   archive/files/<sha256>.<ext>     files a finished session showed, kept by asqr
   lock                             the instance lock
   drafts.lock                      the drafts lock
+  active                           marks a named queue as in use
 ```
 
-asqr creates the four directories on first use. Finished sessions and
-results older than 30 days are compressed into one zip per month in
-`archive/`. The asqr that starts watching a queue does this, and
-`asqr compact` does it on request. Nothing is deleted automatically,
-apart from drafts of sessions that were finished. `asqr prune` deletes
-bundles and archive entries of old months, or one finished session, with
-the kept files only they showed. The page on
+asqr creates the four directories on first use. Finished sessions and results
+older than 30 days are compressed into one zip per month in `archive/`. The asqr
+that starts watching a queue does this, and `asqr history compact` does it on
+request.
+
+No session or result is deleted automatically. asqr deletes on its own the
+drafts of finished sessions, a named queue that holds nothing when the asqr
+watching it quits, and, as it compacts, kept files no session shows and leftover
+temporary files. `asqr history prune` deletes bundles and archive entries of old
+months and `asqr history delete` one finished session, each with the kept files
+only they showed. `asqr queues delete` deletes a whole queue. The page on
 [keeping files](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md)
 says which files asqr keeps.
 

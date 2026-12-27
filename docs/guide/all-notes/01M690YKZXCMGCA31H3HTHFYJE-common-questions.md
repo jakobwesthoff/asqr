@@ -104,11 +104,13 @@ asks](01M68C6WTNJGM2A5WY0C3EYKRT-how-an-agent-asks.md) lists them.
 
 ## Does asqr delete anything?
 
-Of your sessions, results and drafts, asqr deletes on its own only the
-draft of a finished session, one you submitted or rejected or one the
-asker took back. Everything else stays until you delete it with `asqr
-prune --yes`. [Keeping files, compact and
-prune](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md) says
+No session or result goes unless you ask for it. On its own, asqr deletes the
+draft of a finished session (one you submitted or rejected, or one the asker
+took back), a named queue other than `default` that holds nothing when the asqr
+watching it quits, kept files that no finished session shows any more, and its
+own temporary files. You delete with `asqr history prune`, `asqr history delete`
+and `asqr queues delete`, each of which needs `--yes`. [Keeping files, compact
+and prune](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md) says
 how.
 
 ## When something does not work
@@ -198,8 +200,9 @@ before an update. Quit asqr and start it again after an update.
 
 ### The archive takes too much space
 
-Finished sessions and the copies asqr kept of their files stay until you
-delete them. `asqr prune --older-than 90d` lists what it would delete,
-and with `--yes` it deletes it. [Keeping files, compact and
+Finished sessions and the copies asqr kept of their files stay until you delete
+them. `asqr history prune --older-than 90d` lists what it would delete, and with
+`--yes` it deletes it. `asqr queues delete <name>` removes a whole queue with
+its history, again only with `--yes`. [Keeping files, compact and
 prune](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md#making-room)
 says how.

@@ -20,10 +20,11 @@ questions of your projects apart, and most of the time they need no setup.
   plain `asqr` outside tmux asks which queue to watch before it starts.
   `↑`/`↓` and `enter` pick one; [the start picker](#the-start-picker)
   below shows it.
-- A project is finished and its queue clutters the switcher: press `w`,
-  move to the queue and press `backspace`. The status line asks whether to
-  remove it, and `enter` or `y` does. [Removing a
-  queue](#removing-a-queue) has the rest.
+- A project is finished and its queue clutters the switcher: press `w`, move to
+  the queue and press `backspace`. The status line asks first, and `enter` or
+  `y` confirms. A queue that holds nothing is deleted, any other is hidden and
+  keeps its history. [Hiding and deleting a queue](#hiding-and-deleting-a-queue)
+  has the rest.
 
 > [!TIP]
 > You do not need to quit asqr to watch another queue: `w` opens the
@@ -91,11 +92,11 @@ watches follow below a blank row, dim, with `watched in tmux <session>`, and the
 cursor never reaches them.
 
 `↑`/`↓` or `k`/`j` move, `enter` switches to the queue under the cursor,
-`backspace` removes it from the lists, and `esc`, `q` or `w` close the
-switcher. The footer on the frame's bottom
-edge says what a switch means for the agents. Inside tmux it reads
-`agents in tmux session <name> follow this asqr`. Outside tmux it reads
-`tell your agents: --queue <name>`.
+`backspace` deletes or hides it, and `esc`, `q` or `w` close the switcher. The
+key bar names `backspace` on every queue row, as `delete` or `hide`, dim where
+the switcher refuses the row. The footer on the frame's bottom edge says what a
+switch means for the agents. Inside tmux it reads `agents in tmux session <name>
+follow this asqr`. Outside tmux it reads `tell your agents: --queue <name>`.
 
 ![The queue switcher over a session, inside tmux](../pictures/queue-switcher.png)
 
@@ -106,44 +107,65 @@ not start with a `.`.
 
 ![Typing the name of a new queue in the queue switcher](../pictures/switcher-new-queue.png)
 
-When you switch, asqr saves the draft of every session of the old queue
-that holds an answer, and only then lets go of the old queue. The status
-line says what came of it, such as `watching default · 2 sessions wait in
-asqr-todos`. In a field `w` types, and the focused pane takes it. While
-`asqr compact` or `asqr queues remove` holds the queue for a moment, the
-switch fails with `cannot switch to queue <name>: it is busy; try again in
-a moment`, and so does a pick in the start picker.
+When you switch, asqr saves the draft of every session of the old queue that
+holds an answer, and only then lets go of the old queue. The status line says
+what came of it, such as `watching default · 2 sessions wait in asqr-todos`. In
+a field `w` types, and the focused pane takes it. While `asqr history compact`,
+`asqr queues hide` or `asqr queues delete` holds the queue for a moment, the
+switch fails with `cannot switch to queue <name>: it is busy; try again in a
+moment`, and so does a pick in the start picker.
 
-### Removing a queue
+### Hiding and deleting a queue
 
-A queue stays in the lists after you finished with its project. To take it
-out, press `backspace` on its row in the queue switcher (`w`) or in the
-start picker. The status line asks `remove queue <name> from the lists?
-Its history stays.`, and `enter` or `y` removes it. Any other key keeps
-it. Its finished sessions stay, so `asqr history --all` and `asqr replay`
-still find them.
+A queue stays in the lists after you finished with its project. `backspace` on
+its row in the queue switcher (`w`) or in the start picker takes it out, after a
+question in the status line:
 
-At the command line, `asqr queues remove <name>` does the same, and `asqr
-queues --removed` lists the queues removed this way.
+- A queue that holds nothing, with no session, result, draft or archive entry,
+  is deleted. The question reads `delete queue <name>? It holds nothing.`
+- Any other queue is hidden, and the question reads `hide queue <name>? Its
+  history stays.` Its finished sessions stay, so `asqr history --all` and `asqr
+  replay` still find them.
 
-- An agent that asks into a removed queue, or an asqr started on it, brings
-  it back. A tmux session keeps its pin of a removed queue, so the next
-  question of an agent in that session brings the queue back.
-- The default queue and the queue an asqr watches are never removed.
-  A queue given by `--dir` is your own directory, so the switcher does
-  not remove it either, and says so.
-- A queue with waiting sessions is refused in the switcher and the picker,
-  and the status line names the command that removes it anyway: `asqr queues
-  remove --force <name>` rejects the waiting sessions first, with the
-  reason that you removed the queue, so the `asqr wait` of each waiting
-  agent ends with exit code 10.
+`enter` or `y` confirms, and any other key keeps the queue.
+
+At the command line:
+
+- `asqr queues hide <name>` hides a queue, and `asqr queues --hidden` lists the
+  hidden ones.
+- `asqr queues delete <name>` deletes a queue with all its history: sessions,
+  results, drafts, month bundles and kept files. Without `--yes` it lists what
+  the queue holds, the results in the outbox apart, and deletes nothing.
+- `asqr queues delete --empty` deletes every named queue that no asqr watches
+  and that holds nothing. It too only lists them without `--yes`.
+
+asqr also deletes the named queue it watches when it quits and the queue holds
+nothing, such as one made by starting asqr in a tmux session and never used. The
+default queue, a queue given by `--dir` and a queue directory that is a symbolic
+link stay, and so does a queue the switcher leaves.
+
+- An agent that asks into a hidden queue, or an asqr started on it, brings it
+  back. A tmux session keeps its pin of a hidden or deleted queue, so the next
+  question of an agent in that session brings a hidden queue back and makes a
+  deleted one again, empty.
+- `backspace` leaves the default queue, the queue this asqr watches and a queue
+  given by `--dir` alone, and the status line says why. At the command line,
+  `asqr queues hide` refuses the default queue, and both `hide` and `delete`
+  refuse a queue an asqr watches.
+- A queue with waiting sessions is refused in the switcher and the picker, and
+  the status line names `asqr queues hide --force <name>`. `--force` rejects the
+  waiting sessions first, with a reason that names the queue, so the `asqr wait`
+  of each waiting agent ends with exit code 10.
+- `asqr queues delete` needs `--force` for a queue with waiting sessions too,
+  and rejects them the same way. A `wait` running at that moment ends with 10,
+  one started after the deletion with 13.
 
 ### Which queues the lists show
 
 `asqr queues`, the switcher and the start picker list the queues in use. A
 named queue is in use once something is asked into it or an asqr is
 started on it, and while a session waits in it or an asqr watches it. The
-default queue is always in use. `asqr queues --removed` lists the others.
+default queue is always in use. `asqr queues --hidden` lists the others.
 A queue from before asqr 0.17.0 is out of the lists until the next ask into
 it or the next start on it, unless a session waits in it or an asqr
 watches it.
@@ -164,11 +186,11 @@ Outside tmux, when no flag or variable chose a queue, and when there is a queue
 besides `default` that no other asqr watches, asqr asks which queue to watch
 before it starts. The picker is the switcher's list under a title line that
 reads `asqr`. `↑`/`↓` move, `enter` watches the queue under the cursor,
-`backspace` removes it from the lists and `q` quits. While the new-queue row has
-the keys, the key bar reads `enter  create   esc  stop typing`. A queue that
-another asqr took in the meantime, or one asqr cannot watch or read, leaves the
-picker open with the notice of a failed switch in its status line. The
-first-start screen, where it shows, comes before the picker.
+`backspace` deletes or hides it as in the switcher and `q` quits. While the
+new-queue row has the keys, the key bar reads `enter create esc stop typing`. A
+queue that another asqr took in the meantime, or one asqr cannot watch or read,
+leaves the picker open with the notice of a failed switch in its status line.
+The first-start screen, where it shows, comes before the picker.
 
 On a terminal smaller than 60 columns by 15 rows the picker shows the
 message that asqr needs at least that size, as the session screen does.

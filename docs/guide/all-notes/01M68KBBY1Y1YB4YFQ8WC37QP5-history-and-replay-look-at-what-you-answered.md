@@ -58,12 +58,18 @@ header reads `finished (10 of 52):` where the limit cut the list. With
 in 3d):`. The age shows in the largest unit that holds it exactly, so
 `--since 24h` reads `1d`. `--since
 <age>` keeps the sessions archived within an age such as `2d` or `3w`.
-`--all` lists the finished sessions of every queue under the data
-directory, one block for each queue, and `--limit` and `--since` then
-apply to each queue. `--json` prints the list as JSON. A month bundle that
-cannot be read gives a `warning:` line on stderr, and the other sessions
-are listed. `history` ends with 0, 1 or 2 only: how a session ended shows
-in its row and never as an exit code from 10 to 14.
+`--all` lists the finished sessions of every queue under the data directory, one
+block for each queue, and `--limit` and `--since` then apply to each queue. Next
+to `--queue` or `--dir`, `--all` lists every finished session of that queue,
+without the limit of 10 unless you give `--limit`. `--json` prints the list as
+JSON. A month bundle that cannot be read gives a `warning:` line on stderr, and
+the other sessions are listed. `history` ends with 0, 1 or 2 only: how a session
+ended shows in its row and never as an exit code from 10 to 14.
+
+`asqr history delete <REF>` deletes one of the listed sessions, as [Keeping
+files, compact and
+prune](01M68KBBYC1XNESEFMG0QW8GW1-keeping-files-compact-and-prune.md#deleting-with-prune)
+describes.
 
 ### Opening one
 

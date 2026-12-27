@@ -98,10 +98,10 @@ the question behind it. `z`, `esc`, `tab` and `q` leave it.
   the session, `esc` or `L` close the list and `q` quits asqr. Its key bar
   reads `↑/↓  move   enter  open   esc  close`.
 - The queue switcher (`w`): `↑`/`↓` or `k`/`j` move, `enter` switches to the
-  queue under the cursor, `backspace` removes it from the lists after a
-  question, `esc`, `q` and `w` close it and `ctrl-c` quits asqr. On the
-  new-queue row, letters, digits, `-`, `_` and `.` type, `backspace` removes the
-  last character and `esc` stops typing.
+  queue under the cursor, `backspace` deletes or hides it after a question,
+  `esc`, `q` and `w` close it and `ctrl-c` quits. On the new-queue row, letters,
+  digits, `-`, `_` and `.` type, `backspace` removes the last character and
+  `esc` stops typing.
 - The settings pane (`,`): `↑`/`↓` or `k`/`j` move, `←`/`→` or `h`/`l`
   change the value and save it at once, `esc`, `q` and `,` close it and
   `ctrl-c` quits asqr.
@@ -116,9 +116,9 @@ nothing, and a paste goes nowhere.
 
 The [start
 picker](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md): `↑`/`↓`
-move, `enter` watches the queue under the cursor, `backspace` removes it from
-the lists after a question, and `q` and `ctrl-c` quit. On the new-queue row `q`
-types, and `esc` stops typing there and does nothing elsewhere.
+move, `enter` watches the queue under the cursor, `backspace` deletes or hides
+it after a question, and `q` and `ctrl-c` quit. On the new-queue row `q` types,
+and `esc` stops typing there and does nothing elsewhere.
 
 ## In a replay
 

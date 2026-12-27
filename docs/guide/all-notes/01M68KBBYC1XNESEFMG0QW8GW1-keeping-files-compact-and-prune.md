@@ -15,11 +15,11 @@ and how you delete from it.
 Finished sessions and the copies asqr kept of their files stay in the
 queue's archive until you delete them. The asqr that starts watching a
 queue packs the sessions older than 30 days into one zip for each month
-on its own, and deletes nothing. To delete old months:
+on its own, and deletes no session or result. To delete old months:
 
 ```sh
-asqr prune --older-than 90d
-asqr prune --older-than 90d --yes
+asqr history prune --older-than 90d
+asqr history prune --older-than 90d --yes
 ```
 
 The first command lists what it would delete and deletes nothing, the
@@ -91,38 +91,48 @@ Those sessions keep their plain archive entry, without copies.
 
 ### Compacting the archive
 
-Nothing is deleted automatically, apart from the draft of a finished
-session. `asqr compact` bundles finished sessions and results that are more
-than 30 days old into one zip for each month, `archive/<YYYY-MM>.zip`.
-The kept files of the bundled sessions go into the bundle with them, as
-`files/` entries, and a file that several sessions of a month show is
-bundled once. The asqr that starts watching a queue does this for the
-queue, and `asqr compact --all` does it for every named queue.
+No session or result is deleted automatically. `asqr history compact` bundles
+finished sessions and results that are more than 30 days old into one zip for
+each month, `archive/<YYYY-MM>.zip`. The kept files of the bundled sessions go
+into the bundle with them, as `files/` entries, and a file that several sessions
+of a month show is bundled once. The asqr that starts watching a queue, at its
+start or after a switch to it, does this for the queue, and `asqr history
+compact --all` does it for every named queue.
+
+The compaction then removes the kept files in `archive/files/` that no finished
+session shows any more, once they were last written more than 24 hours ago. asqr
+leaves such files behind when it exits while it keeps a session's files.
 
 Each bundle that took in entries prints as `<month>.zip: <n> sessions, <n>
-results, <n> replaced results`. Without any, `nothing to compact` is
-printed.
+results, <n> replaced results`. A removed file that no session shows prints as
+`files/<name>: removed, no session shows it`, and the loose copies whose bundles
+hold them as one line, `files: <n> loose copies removed, their bundles hold
+them`. With nothing bundled or removed, `nothing to compact` is printed. A
+finished session or a bundle that cannot be read leaves every loose kept file in
+place, and `asqr history compact` names it and exits with 1.
 
 ### Deleting with prune
 
-`asqr prune` is the only way asqr deletes sessions and results, and it
-deletes nothing without `--yes`. Without it, `prune` prints `would remove
-<path>` for each file it would delete and ends with `nothing was removed;
-run again with --yes to remove these`.
+`asqr history prune` and `asqr history delete` delete sessions and results, and
+neither deletes anything without `--yes`. Without it, each prints `would remove
+<path>` for each file it would delete and ends with `nothing was removed; run
+again with --yes to remove these`.
 
-- `asqr prune --older-than <age>` deletes bundles and archive entries of
-  months older than the age. An age is a whole number with one unit, `d`
-  for days, `w` for weeks, `mo` for months of 30 days or `y` for years of
-  365 days, at least 30 days, such as `90d`. A bundle goes once all of its
-  month is older than the age. A kept file goes with the sessions that
-  showed it, unless a session that stays shows it too. Results in the
-  outbox are never deleted, and drafts never.
-- `asqr prune --session <REF>` deletes one finished session, named by the
-  reference `asqr history` prints. The kept files that only it showed go
-  with it. The result of the session stays. A session that lies loose and
-  in a bundle goes from both places. The two forms do not combine.
-- A session or a bundle that cannot be read ends `prune` with an error and
-  exit code 1, and nothing is removed, as it may show any kept file.
+- `asqr history prune --older-than <age>` deletes bundles and archive entries of
+  months older than the age. An age is a whole number with one unit, `d` for
+  days, `w` for weeks, `mo` for months of 30 days or `y` for years of 365 days,
+  at least 30 days, such as `90d`. A bundle goes once all of its month is older
+  than the age. A kept file goes with the sessions that showed it, unless a
+  session that stays shows it too. Results in the outbox are never deleted, and
+  drafts never.
+- `asqr history delete <REF>` deletes one finished session, named by the
+  reference `asqr history` prints. The kept files that only it showed go with
+  it. The result of the session stays. A session that lies loose and in a bundle
+  goes from both places.
+- A session file in `archive/` that cannot be read ends either command with an
+  error and exit code 1, and nothing is removed, as it may show any kept file.
+  `history delete` also stops at a bundle it cannot read.
 
-`prune` also removes every named queue that no asqr watches and that holds
-no file.
+Both leave the queue where it is, also one that holds nothing afterwards. To
+delete a whole queue with its history, see [Hiding and deleting a
+queue](01M68C1XV58STWHBH179QYXPZR-queues-keep-your-projects-apart.md#hiding-and-deleting-a-queue).
